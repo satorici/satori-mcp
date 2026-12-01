@@ -5,7 +5,7 @@
 # Bump `rules_version` whenever tools are added; give each new tool `since: <that version>`
 # so repos already on an older recommendation are only asked about what is new.
 
-rules_version: 4
+rules_version: 5
 
 # User-facing preferences. `choice` prefs pick one tool among several; `bool` prefs turn an
 # optional tool on or off. A pref is only asked when the repo does not already settle it.
@@ -174,7 +174,7 @@ tools:
     command: "ruff check --output-format=json ."
     configured_by: ["pyproject:tool.ruff", "file:ruff.toml", "file:.ruff.toml"]
     blocking_if_present: true
-    severity: 2
+    severity: 4
     since: 1
     why: "Fast linter; JSON output lets Satori turn hits into findings."
 
@@ -188,7 +188,7 @@ tools:
     pref: { formatter: ruff }
     configured_by: ["pyproject:tool.ruff.format"]
     blocking_if_present: true
-    severity: 1
+    severity: 5
     since: 1
     why: "Formatting drift check with ruff (chosen formatter)."
 
@@ -202,7 +202,7 @@ tools:
     pref: { formatter: black }
     configured_by: ["pyproject:tool.black"]
     blocking_if_present: true
-    severity: 1
+    severity: 5
     since: 1
     why: "Formatting drift check with black (chosen formatter)."
 
@@ -216,7 +216,7 @@ tools:
     when: { has_any: [{ has_dir: tests }, { has_dir: test }, { has_file: "pytest.ini" }, { has_file: "conftest.py" }] }
     configured_by: ["pyproject:tool.pytest", "file:pytest.ini", "dep:pytest"]
     blocking_if_present: true
-    severity: 3
+    severity: 2
     since: 1
     why: "Runs the unit test suite."
 
@@ -230,7 +230,7 @@ tools:
     pref: types
     configured_by: ["pyproject:tool.pyrefly", "file:pyrefly.toml"]
     blocking_if_present: true
-    severity: 2
+    severity: 3
     since: 1
     why: "Static type checking."
 
@@ -244,7 +244,7 @@ tools:
     pref: security
     configured_by: ["dep:pyspector"]
     blocking_if_present: false
-    severity: 4
+    severity: 1
     since: 1
     why: "Python SAST; JSON output is parsed into TOOL findings."
 
@@ -258,7 +258,7 @@ tools:
     pref: dead_code
     configured_by: ["pyproject:tool.vulture", "dep:vulture"]
     blocking_if_present: false
-    severity: 1
+    severity: 4
     since: 1
     why: "Dead code detection, informational (many false positives)."
 
@@ -271,7 +271,7 @@ tools:
     when: { has_any: [{ has_file: "eslint.config.*" }, { has_file: ".eslintrc*" }, { has_dep: eslint }] }
     configured_by: ["file:eslint.config.*", "file:.eslintrc*", "dep:eslint"]
     blocking_if_present: true
-    severity: 2
+    severity: 4
     since: 1
     why: "Lint with the repo's own ESLint setup; JSON output feeds findings."
 
@@ -283,7 +283,7 @@ tools:
     when: { has_any: [{ has_file: ".prettierrc*" }, { has_file: "prettier.config.*" }, { has_dep: prettier }] }
     configured_by: ["file:.prettierrc*", "file:prettier.config.*", "dep:prettier"]
     blocking_if_present: true
-    severity: 1
+    severity: 5
     since: 1
     why: "Formatting drift check with the repo's Prettier setup."
 
@@ -295,7 +295,7 @@ tools:
     when: { has_file: "tsconfig.json" }
     configured_by: ["file:tsconfig.json"]
     blocking_if_present: true
-    severity: 2
+    severity: 3
     since: 1
     why: "TypeScript type check without emitting files."
 
@@ -307,7 +307,7 @@ tools:
     when: { pkg_script: test }
     configured_by: ["file:package.json"]
     blocking_if_present: true
-    severity: 3
+    severity: 2
     since: 1
     why: "Runs the repo's own `test` script."
 
@@ -322,7 +322,7 @@ tools:
       default: ""
     configured_by: []
     blocking_if_present: false
-    severity: 4
+    severity: 1
     since: 1
     why: "Known-vulnerable dependencies; JSON output is parsed into findings."
 
@@ -340,7 +340,7 @@ tools:
     pref: js_security
     configured_by: []
     blocking_if_present: false
-    severity: 4
+    severity: 1
     since: 4
     why: "JavaScript/TypeScript SAST (https://github.com/satoridev01/JSSpector); JSON output is parsed into findings."
 
@@ -352,7 +352,7 @@ tools:
     command: "go vet ./..."
     configured_by: []
     blocking_if_present: true
-    severity: 2
+    severity: 4
     since: 1
     why: "Built-in static checks."
 
@@ -363,7 +363,7 @@ tools:
     command: 'test -z "$(gofmt -l .)"'
     configured_by: []
     blocking_if_present: true
-    severity: 1
+    severity: 5
     since: 1
     why: "Fails if any file is not gofmt-formatted."
 
@@ -374,7 +374,7 @@ tools:
     command: "go test ./..."
     configured_by: []
     blocking_if_present: true
-    severity: 3
+    severity: 2
     since: 1
     why: "Runs the unit tests."
 
@@ -385,7 +385,7 @@ tools:
     command: "go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 -format json ./..."
     configured_by: []
     blocking_if_present: false
-    severity: 4
+    severity: 1
     since: 1
     why: "Known vulnerabilities reachable from your code."
 
@@ -398,7 +398,7 @@ tools:
     when: { manager: [maven] }
     configured_by: []
     blocking_if_present: true
-    severity: 3
+    severity: 2
     since: 1
     why: "Compiles and runs the unit tests."
 
@@ -410,7 +410,7 @@ tools:
     when: { manager: [gradle] }
     configured_by: []
     blocking_if_present: true
-    severity: 3
+    severity: 2
     since: 1
     why: "Compiles and runs the unit tests."
 
@@ -422,7 +422,7 @@ tools:
     command: "dotnet build --no-restore -warnaserror"
     configured_by: []
     blocking_if_present: true
-    severity: 2
+    severity: 4
     since: 1
     why: "Build with warnings as errors."
 
@@ -433,7 +433,7 @@ tools:
     command: "dotnet format --verify-no-changes --no-restore"
     configured_by: ["file:.editorconfig"]
     blocking_if_present: true
-    severity: 1
+    severity: 5
     since: 1
     why: "Formatting drift check."
 
@@ -444,7 +444,7 @@ tools:
     command: "dotnet test --no-restore"
     configured_by: []
     blocking_if_present: true
-    severity: 3
+    severity: 2
     since: 1
     why: "Runs the unit tests."
 
@@ -455,7 +455,7 @@ tools:
     command: "dotnet list package --vulnerable --include-transitive"
     configured_by: []
     blocking_if_present: false
-    severity: 4
+    severity: 1
     since: 1
     why: "Known-vulnerable NuGet packages."
 
@@ -467,7 +467,7 @@ tools:
     command: "cargo clippy --all-targets --message-format=json -- -D warnings"
     configured_by: ["file:clippy.toml", "file:.clippy.toml"]
     blocking_if_present: true
-    severity: 2
+    severity: 4
     since: 2
     why: "Rust lints; JSON messages feed findings."
 
@@ -478,7 +478,7 @@ tools:
     command: "cargo fmt --all --check"
     configured_by: ["file:rustfmt.toml", "file:.rustfmt.toml"]
     blocking_if_present: true
-    severity: 1
+    severity: 5
     since: 2
     why: "Formatting drift check."
 
@@ -489,7 +489,7 @@ tools:
     command: "cargo test"
     configured_by: []
     blocking_if_present: true
-    severity: 3
+    severity: 2
     since: 2
     why: "Runs the unit and integration tests."
 
@@ -502,7 +502,7 @@ tools:
     command: "cargo audit --json"
     configured_by: []
     blocking_if_present: false
-    severity: 4
+    severity: 1
     since: 2
     why: "Crates with known vulnerabilities (RustSec); JSON output feeds findings."
 
@@ -515,7 +515,7 @@ tools:
     when: { has_any: [{ has_file: ".rubocop.yml" }, { has_dep: rubocop }] }
     configured_by: ["file:.rubocop.yml", "dep:rubocop"]
     blocking_if_present: true
-    severity: 2
+    severity: 4
     since: 2
     why: "Lint and style with the repo's RuboCop setup; JSON output feeds findings."
 
@@ -527,7 +527,7 @@ tools:
     when: { has_any: [{ has_dep: rspec }, { has_dep: rspec-rails }, { has_dir: spec }] }
     configured_by: ["dep:rspec", "dep:rspec-rails", "file:.rspec"]
     blocking_if_present: true
-    severity: 3
+    severity: 2
     since: 2
     why: "Runs the RSpec suite."
 
@@ -539,7 +539,7 @@ tools:
     when: { has_dir: test, has_file: Rakefile }
     configured_by: ["file:Rakefile"]
     blocking_if_present: true
-    severity: 3
+    severity: 2
     since: 2
     why: "Runs the Minitest/Test::Unit suite through Rake."
 
@@ -552,7 +552,7 @@ tools:
     command: "bundle-audit check --update"
     configured_by: []
     blocking_if_present: false
-    severity: 4
+    severity: 1
     since: 2
     why: "Gems with known vulnerabilities in Gemfile.lock."
 
@@ -566,7 +566,7 @@ tools:
     when: { has_dep: rails }
     configured_by: []
     blocking_if_present: false
-    severity: 4
+    severity: 1
     since: 2
     why: "Rails SAST; JSON output feeds findings."
 
@@ -579,7 +579,7 @@ tools:
     when: { has_any: [{ has_file: "phpstan.neon*" }, { has_dep: phpstan/phpstan }] }
     configured_by: ["file:phpstan.neon*", "dep:phpstan/phpstan"]
     blocking_if_present: true
-    severity: 2
+    severity: 3
     since: 2
     why: "Static analysis with the repo's PHPStan setup; JSON output feeds findings."
 
@@ -591,7 +591,7 @@ tools:
     when: { has_any: [{ has_file: ".php-cs-fixer*.php" }, { has_dep: friendsofphp/php-cs-fixer }] }
     configured_by: ["file:.php-cs-fixer*.php", "dep:friendsofphp/php-cs-fixer"]
     blocking_if_present: true
-    severity: 1
+    severity: 5
     since: 2
     why: "Formatting drift check with the repo's PHP-CS-Fixer setup."
 
@@ -603,7 +603,7 @@ tools:
     when: { has_any: [{ has_file: "phpunit.xml*" }, { has_dep: phpunit/phpunit }] }
     configured_by: ["file:phpunit.xml*", "dep:phpunit/phpunit"]
     blocking_if_present: true
-    severity: 3
+    severity: 2
     since: 2
     why: "Runs the PHPUnit suite."
 
@@ -615,7 +615,7 @@ tools:
       default: "composer audit --format=json"
     configured_by: []
     blocking_if_present: false
-    severity: 4
+    severity: 1
     since: 2
     why: "Packages with known vulnerabilities; JSON output feeds findings."
 
@@ -627,7 +627,7 @@ tools:
     command: "swift format lint --recursive --strict ."
     configured_by: ["file:.swift-format"]
     blocking_if_present: true
-    severity: 1
+    severity: 5
     since: 2
     why: "Formatting drift check with the toolchain's swift-format."
 
@@ -638,7 +638,7 @@ tools:
     command: "swift test"
     configured_by: []
     blocking_if_present: true
-    severity: 3
+    severity: 2
     since: 2
     why: "Builds and runs the SwiftPM tests."
 
@@ -650,7 +650,7 @@ tools:
     command: "cppcheck --enable=warning,style,performance,portability --error-exitcode=1 -q -i build ."
     configured_by: []
     blocking_if_present: true
-    severity: 2
+    severity: 4
     since: 2
     why: "C/C++ static analysis for bugs and undefined behavior."
 
@@ -662,7 +662,7 @@ tools:
     when: { has_file: ".clang-format" }
     configured_by: ["file:.clang-format"]
     blocking_if_present: true
-    severity: 1
+    severity: 5
     since: 2
     why: "Formatting drift check with the repo's .clang-format."
 
@@ -673,7 +673,7 @@ tools:
     command: "cmake --build build && ctest --test-dir build --output-on-failure"
     configured_by: []
     blocking_if_present: true
-    severity: 3
+    severity: 2
     since: 2
     why: "Builds the project and runs the CTest suite."
 
@@ -685,7 +685,7 @@ tools:
     command: "forge fmt --check"
     configured_by: []
     blocking_if_present: true
-    severity: 1
+    severity: 5
     since: 2
     why: "Formatting drift check."
 
@@ -696,7 +696,7 @@ tools:
     command: "forge test"
     configured_by: []
     blocking_if_present: true
-    severity: 3
+    severity: 2
     since: 2
     why: "Compiles the contracts and runs the Foundry tests."
 
@@ -714,7 +714,7 @@ tools:
       - "dep:lints"
       - "dep:very_good_analysis"
     blocking_if_present: true
-    severity: 2
+    severity: 4
     since: 3
     why: "Static analysis and type checks from the Dart analyzer."
 
@@ -725,7 +725,7 @@ tools:
     command: "dart format --output=none --set-exit-if-changed ."
     configured_by: []
     blocking_if_present: true
-    severity: 1
+    severity: 5
     since: 3
     why: "Fails if any file is not dart-format formatted."
 
@@ -738,7 +738,7 @@ tools:
       dart: "dart test"
     configured_by: []
     blocking_if_present: true
-    severity: 3
+    severity: 2
     since: 3
     why: "Runs the package or Flutter test suite."
 
@@ -749,7 +749,7 @@ tools:
     command: "dart pub audit --json"
     configured_by: []
     blocking_if_present: false
-    severity: 4
+    severity: 1
     since: 3
     why: "Known-vulnerable pub packages; JSON output feeds findings."
 
@@ -766,6 +766,6 @@ tools:
     when: { has_file: "Dockerfile*" }
     configured_by: []
     blocking_if_present: false
-    severity: 3
+    severity: 1
     since: 1
     why: "Dockerfile misconfiguration scan; JSON output feeds findings."

@@ -5,17 +5,17 @@ settings:
 types:
   tsc:
     assertReturnCode: 0
-    setSeverity: 2
+    setSeverity: 3
     run:
     - corepack pnpm exec tsc --noEmit
 unit:
   node_tests:
     assertReturnCode: 0
-    setSeverity: 3
+    setSeverity: 2
     run:
     - corepack pnpm run test
 security:
   node_audit:
-    setSeverity: 4
+    setSeverity: 1
     run:
     - corepack pnpm audit --json
