@@ -34,7 +34,8 @@ export const INSTRUCTIONS =
   "stop_scan / pause_scan / resume_scan / clean_scan manage an existing scan (only when asked); " +
   "stop_run cancels one RUN job and its in-flight executions, stop_all_runs every active run " +
   "(only when asked). " +
-  "create_monitor schedules a playbook (only when asked); clean_monitor deletes a monitor's reports (only when asked). " +
+  "create_monitor schedules a playbook (only when asked); pause_monitor / resume_monitor / stop_monitor " +
+  "manage an existing monitor and clean_monitor deletes its reports (only when asked). " +
   "run_local runs a playbook's commands on THIS machine (results are uploaded; " +
   "analyze them with get_execution_output/list_findings). " +
   "recommend_playbook inspects a repo and proposes a lint/format/types/unit/security " +
@@ -687,6 +688,31 @@ Only when the user asked. Soft-fails if the scan is not RUNNING.`,
 Only when the user asked. RUNNING executions are skipped by the API.`,
     { scan_id: publicId() },
     (args) => tools.cleanScan(args),
+  );
+
+  tool(
+    "pause_monitor",
+    `Pause a RUNNING monitor (no scheduled runs until resume_monitor).
+
+Only when the user asked. Soft-fails if the monitor is not RUNNING.`,
+    { monitor_id: publicId() },
+    (args) => tools.pauseMonitor(args),
+  );
+
+  tool(
+    "resume_monitor",
+    `Resume a PAUSED monitor. Only when the user asked. Soft-fails if not PAUSED.`,
+    { monitor_id: publicId() },
+    (args) => tools.resumeMonitor(args),
+  );
+
+  tool(
+    "stop_monitor",
+    `Cancel a monitor for good: it stops scheduling runs and cannot be resumed (pause_monitor is the reversible one).
+
+Only when the user asked. Soft-fails if the monitor is already CANCELED or FINISHED.`,
+    { monitor_id: publicId() },
+    (args) => tools.stopMonitor(args),
   );
 
   tool(

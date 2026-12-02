@@ -1073,6 +1073,45 @@ describe("scan lifecycle", () => {
     expect(request).not.toHaveBeenCalled();
   });
 
+  it("pause_monitor, resume_monitor and stop_monitor enforce status transitions", async () => {
+    const patches: unknown[] = [];
+    let status = "PAUSED";
+    mockClient("get", () => ({ id: pid(13), type: "MONITOR", status }));
+    mockClient("patch", (url, body) => {
+      patches.push([url, body]);
+      return {};
+    });
+
+    expect(await tools.pauseMonitor({ monitor_id: pid(13) })).toMatchObject({ paused: false, status: "PAUSED" });
+    expect(patches).toEqual([]);
+
+    status = "RUNNING";
+    expect(await tools.pauseMonitor({ monitor_id: pid(13) })).toMatchObject({ paused: true });
+    expect(await tools.resumeMonitor({ monitor_id: pid(13) })).toMatchObject({ resumed: false, status: "RUNNING" });
+    expect(patches).toEqual([[`/jobs/monitors/${pid(13)}`, { status: "PAUSED" }]]);
+
+    patches.length = 0;
+    status = "PAUSED";
+    expect(await tools.resumeMonitor({ monitor_id: pid(13) })).toMatchObject({ resumed: true });
+    expect(await tools.stopMonitor({ monitor_id: pid(13) })).toMatchObject({ stopped: true });
+    expect(patches).toEqual([
+      [`/jobs/monitors/${pid(13)}`, { status: "RUNNING" }],
+      [`/jobs/monitors/${pid(13)}`, { status: "CANCELED" }],
+    ]);
+
+    patches.length = 0;
+    status = "CANCELED";
+    expect(await tools.stopMonitor({ monitor_id: pid(13) })).toMatchObject({ stopped: false, status: "CANCELED" });
+    expect(patches).toEqual([]);
+  });
+
+  it("monitor tools reject non-MONITOR jobs", async () => {
+    mockClient("get", () => ({ id: pid(1), type: "SCAN", status: "RUNNING" }));
+    expect((await tools.pauseMonitor({ monitor_id: pid(1) })).error).toContain("not MONITOR");
+    expect((await tools.resumeMonitor({ monitor_id: pid(1) })).error).toContain("not MONITOR");
+    expect((await tools.stopMonitor({ monitor_id: pid(1) })).error).toContain("not MONITOR");
+  });
+
   it("clean_monitor rejects non-MONITOR and deletes reports", async () => {
     mockClient("get", () => ({ id: pid(12), type: "SCAN", status: "FINISHED" }));
     expect((await tools.cleanMonitor({ monitor_id: pid(12) })).error).toContain("not MONITOR");

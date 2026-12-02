@@ -1466,6 +1466,66 @@ export const cleanScan = safe(async ({ scan_id: id }: { scan_id: string }): Prom
 
 export const listMonitors = safe(async (args: VisibilityPageArgs = {}) => listJobs({ ...args, type: "MONITOR" }));
 
+export const pauseMonitor = safe(async ({ monitor_id: id }: { monitor_id: string }): Promise<Dict> => {
+  const job = await requireMonitor(id);
+  if ("error" in job) return job;
+  const status = job.status ?? null;
+  if (status !== "RUNNING") {
+    return {
+      monitor_id: id,
+      status,
+      paused: false,
+      hint: "Only RUNNING monitors can be paused.",
+    };
+  }
+  await client.patch(`/jobs/monitors/${id}`, { status: "PAUSED" });
+  return {
+    monitor_id: id,
+    paused: true,
+    hint: "Monitor paused (no scheduled runs). Call resume_monitor to continue, or get_job to confirm.",
+  };
+});
+
+export const resumeMonitor = safe(async ({ monitor_id: id }: { monitor_id: string }): Promise<Dict> => {
+  const job = await requireMonitor(id);
+  if ("error" in job) return job;
+  const status = job.status ?? null;
+  if (status !== "PAUSED") {
+    return {
+      monitor_id: id,
+      status,
+      resumed: false,
+      hint: "Only PAUSED monitors can be resumed.",
+    };
+  }
+  await client.patch(`/jobs/monitors/${id}`, { status: "RUNNING" });
+  return {
+    monitor_id: id,
+    resumed: true,
+    hint: "Monitor resumed; its next run is scheduled from its expression. Call get_job to confirm.",
+  };
+});
+
+export const stopMonitor = safe(async ({ monitor_id: id }: { monitor_id: string }): Promise<Dict> => {
+  const job = await requireMonitor(id);
+  if ("error" in job) return job;
+  const status = job.status ?? null;
+  if (status === "CANCELED" || status === "FINISHED") {
+    return {
+      monitor_id: id,
+      status,
+      stopped: false,
+      hint: "Monitor is already terminal; only non-finished monitors can be stopped.",
+    };
+  }
+  await client.patch(`/jobs/monitors/${id}`, { status: "CANCELED" });
+  return {
+    monitor_id: id,
+    stopped: true,
+    hint: "Stop cancels the monitor for good (it cannot be resumed). Use delete_job to remove it.",
+  };
+});
+
 export const cleanMonitor = safe(async ({ monitor_id: id }: { monitor_id: string }): Promise<Dict> => {
   const job = await requireMonitor(id);
   if ("error" in job) return job;
