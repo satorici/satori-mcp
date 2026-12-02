@@ -1973,6 +1973,60 @@ export const deleteSecret = safe(async ({ name, repository }: { name: string; re
   return { deleted: name, repository: repository ?? null };
 });
 
+const webhookPath = (name: string, action = "") => `/settings/webhooks/${encodeURIComponent(name)}${action}`;
+
+export const listWebhooks = safe(async (): Promise<Dict> => ({
+  webhooks: await client.get<Dict[]>("/settings/webhooks"),
+}));
+
+export const saveWebhook = safe(
+  async ({
+    name,
+    url,
+    headers,
+    wrap,
+    include_findings,
+  }: {
+    name: string;
+    url: string;
+    headers?: Record<string, string> | null;
+    wrap?: string | null;
+    include_findings?: boolean | null;
+  }): Promise<Dict> => {
+    const saved = await client.put(webhookPath(name), {
+      url,
+      headers: headers ?? {},
+      wrap: wrap ?? null,
+      include_findings: include_findings ?? false,
+    });
+    if (!saved.secret) return saved;
+    return {
+      ...saved,
+      secret_hint:
+        "Show this signing secret to the user now: it can't be read again, only replaced with rotate_webhook_secret.",
+    };
+  },
+);
+
+export const testWebhook = safe(async ({ name }: { name: string }): Promise<Dict> => {
+  const result = await client.post(webhookPath(name, "/test"), {});
+  return { name, ...result };
+});
+
+export const rotateWebhookSecret = safe(async ({ name }: { name: string }): Promise<Dict> => {
+  const result = await client.post(webhookPath(name, "/secret"), {});
+  return {
+    name,
+    secret: result.secret,
+    secret_hint: "Show this signing secret to the user now: it can't be read again.",
+  };
+});
+
+export const deleteWebhook = safe(async ({ name }: { name: string }): Promise<Dict> => {
+  await client.delete(webhookPath(name));
+  return { deleted: name };
+});
+
 export const SSH_EXEC_MAX_TIMEOUT = 3600;
 /** Margin over the command timeout for connecting and returning the result. */
 const SSH_EXEC_GRACE_MS = 30_000;

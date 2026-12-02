@@ -1282,6 +1282,83 @@ describe("saved inputs", () => {
   });
 });
 
+describe("webhooks", () => {
+  const saved = {
+    name: "grok",
+    url: "https://hooks.example.com/satori",
+    headers: ["Authorization"],
+    wrap: null,
+    include_findings: false,
+    created_at: "2026-10-01T00:00:00Z",
+  };
+
+  it("lists them", async () => {
+    const get = mockClient("get", () => [saved]);
+    expect(await tools.listWebhooks()).toEqual({ webhooks: [saved] });
+    expect(get).toHaveBeenCalledWith("/settings/webhooks");
+  });
+
+  it("saves one and says that the signing secret is shown once", async () => {
+    const put = mockClient("put", () => ({ ...saved, secret: "whsec_abc" }));
+    const result = await tools.saveWebhook({
+      name: "grok",
+      url: saved.url,
+      headers: { Authorization: "Bearer key" },
+      wrap: "text",
+      include_findings: true,
+    });
+    expect(put).toHaveBeenCalledWith("/settings/webhooks/grok", {
+      url: saved.url,
+      headers: { Authorization: "Bearer key" },
+      wrap: "text",
+      include_findings: true,
+    });
+    expect(result.secret).toBe("whsec_abc");
+    expect(result.secret_hint).toContain("can't be read again");
+    expect(JSON.stringify(result)).not.toContain("Bearer key");
+  });
+
+  it("replaces one with the defaults and has no secret to show", async () => {
+    const put = mockClient("put", () => ({ ...saved, secret: null }));
+    const result = await tools.saveWebhook({ name: "a/b", url: saved.url });
+    expect(put).toHaveBeenCalledWith("/settings/webhooks/a%2Fb", {
+      url: saved.url,
+      headers: {},
+      wrap: null,
+      include_findings: false,
+    });
+    expect(result).toEqual({ ...saved, secret: null });
+  });
+
+  it("tests, rotates and deletes", async () => {
+    const post = mockClient("post", (url) =>
+      url.endsWith("/test") ? { delivered: false, status: 401, error: null } : { secret: "whsec_new" },
+    );
+    expect(await tools.testWebhook({ name: "grok" })).toEqual({
+      name: "grok",
+      delivered: false,
+      status: 401,
+      error: null,
+    });
+    expect(post).toHaveBeenLastCalledWith("/settings/webhooks/grok/test", {});
+
+    const rotated = await tools.rotateWebhookSecret({ name: "grok" });
+    expect(post).toHaveBeenLastCalledWith("/settings/webhooks/grok/secret", {});
+    expect(rotated.secret).toBe("whsec_new");
+
+    const del = mockClient("delete", () => undefined);
+    expect(await tools.deleteWebhook({ name: "grok" })).toEqual({ deleted: "grok" });
+    expect(del).toHaveBeenCalledWith("/settings/webhooks/grok");
+  });
+
+  it("turns API errors into error objects", async () => {
+    mockClient("put", () => {
+      throw new HttpStatusError(403, "OWNER or ADMIN role is required", "http://x");
+    });
+    expect((await tools.saveWebhook({ name: "grok", url: saved.url })).status).toBe(403);
+  });
+});
+
 it("list_playbooks filters and pages", async () => {
   const catalog = [
     ...Array.from({ length: 10 }, (_, i) => ({

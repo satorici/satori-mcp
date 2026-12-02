@@ -54,6 +54,8 @@ export const INSTRUCTIONS =
   "Saved parameters/secrets (list_saved_inputs) are applied to every new job automatically; " +
   "change them with save_parameter/save_secret/delete_* only when asked. " +
   "Playbooks read both as ${{NAME}}. " +
+  "A notify rule with to webhook://NAME sends a signed JSON event to a saved webhook (list_webhooks); " +
+  "save_webhook / test_webhook / rotate_webhook_secret / delete_webhook only when asked. " +
   "create_ssh_session starts a remote sandbox container: run commands in it with " +
   "exec_in_session and always stop_ssh_session when done. ssh_into_execution returns " +
   "short-lived SSH credentials for a RUNNING execution (live debugging). " +
@@ -224,7 +226,8 @@ any plan): cpu (256, 512, 1024, 2048, 4096, 8192 or 16384; default 1024), memory
 \`timeout\` is the execution's limit in seconds (default: the playbook's settings.timeout).
 \`expire\` deletes the report after "N hours", "N days" or "N weeks".
 \`notify\` replaces the playbook's settings.notify: each rule has \`to\` (slack://WORKSPACE:CHANNEL,
-email://user@example.com, discord://CHANNEL or telegram://CHAT_ID) and optionally \`result\`
+email://user@example.com, discord://CHANNEL, telegram://CHAT_ID or webhook://NAME, a webhook from
+list_webhooks) and optionally \`result\`
 (pass or fail; both when omitted), \`severity\` and \`watch\` (finish, the default, and/or
 issue-status, which fires when a finding is marked TP).
 visibility: PUBLIC, PRIVATE or UNLISTED (default PRIVATE). \`count\` runs the playbook that many
@@ -1081,6 +1084,63 @@ Local runs (run_local) don't get secrets. ${savedScopeDoc}`,
     "Delete a saved secret (only when the user asks). `repository` selects the scope.",
     { name: z.string(), ...savedRepository },
     (args) => tools.deleteSecret(args),
+  );
+
+  tool(
+    "list_webhooks",
+    `List the saved webhooks: name, URL, header names (values are write-only), wrap and
+include_findings.
+
+A webhook is what a notify rule with \`to: "webhook://NAME"\` sends a signed JSON event to
+(execution.finished, or issue.status_changed with watch issue-status). They belong to the
+active account, so an organization shares them.`,
+    {},
+    () => tools.listWebhooks(),
+  );
+
+  tool(
+    "save_webhook",
+    `Save a webhook, or replace everything but its signing secret. Only when the user asks, and
+only with the URL and header values they gave you: never invent or reuse a key from elsewhere.
+
+\`name\`: lowercase letters, digits, - and _. \`url\` must be https and public. \`headers\` are sent
+with every delivery (e.g. {"Authorization": "Bearer KEY"}); replacing a webhook replaces all
+of them, so pass every header again. \`wrap\` sends {FIELD: "<the event as a JSON string>"}
+for a receiver that only takes one field. \`include_findings\` adds the findings to
+execution.finished. Creating one returns \`secret\`, the signing secret, once: show it to the
+user. In an organization only an OWNER or ADMIN can do this.`,
+    {
+      name: z.string(),
+      url: z.string(),
+      headers: z.record(z.string(), z.string().min(1)).nullish(),
+      wrap: optStr(),
+      include_findings: z.boolean().nullish(),
+    },
+    (args) => tools.saveWebhook(args),
+  );
+
+  tool(
+    "test_webhook",
+    `Send a webhook.test event to a saved webhook now (only when the user asks). Returns
+\`delivered\`, and the receiver's HTTP \`status\` or an \`error\`.`,
+    { name: z.string() },
+    (args) => tools.testWebhook(args),
+  );
+
+  tool(
+    "rotate_webhook_secret",
+    `Replace the signing secret of a webhook (only when the user asks). Deliveries are signed
+with the new one at once, so the receiver must be updated. Returns the new \`secret\` once:
+show it to the user.`,
+    { name: z.string() },
+    (args) => tools.rotateWebhookSecret(args),
+  );
+
+  tool(
+    "delete_webhook",
+    "Delete a saved webhook (only when the user asks). Rules that name it are then skipped.",
+    { name: z.string() },
+    (args) => tools.deleteWebhook(args),
   );
 
   tool(
