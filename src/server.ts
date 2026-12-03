@@ -24,7 +24,7 @@ export const INSTRUCTIONS =
   "pull request on GitHub (each only when asked); get_finding_fix reads the latest fix and its diff. " +
   "get_settings shows whether the AI key and GitHub PAT those need are set; update_settings changes settings (only when asked, " +
   "and only with values the user gave you). connect_openrouter connects an OpenRouter account through the browser " +
-  "(only when asked; OpenRouter keys are never pasted). " +
+  "(only when asked; a pasted OpenRouter key through update_settings works too). " +
   "create_security_advisory / publish_security_advisory / publish_issue / publish_report / update_advisory / " +
   "update_advisory_visibility / delete_security_advisory only when asked; get_advisory, get_advisory_status " +
   "and get_report_channel are read-only. publish_report picks advisory or issue for the repository. " +
@@ -156,8 +156,8 @@ Pass only what changes; null clears a setting. github_token: the GitHub PAT used
 advisories and issues. ai_provider: anthropic, openai or openrouter (its model stays, or
 becomes the provider's first one, unless ai_model_id is given; see get_settings \`ai.models\`).
 ai_model_id alone changes the model of the current provider. ai_api_keys: provider -> API key,
-anthropic or openai only; an OpenRouter key is refused (OpenRouter connects with OAuth: use
-connect_openrouter), and openrouter: null disconnects OpenRouter.
+anthropic, openai or openrouter (OpenRouter can also connect with OAuth: connect_openrouter);
+null removes a key, and openrouter: null disconnects OpenRouter.
 ai_playbooks_provider, ai_playbooks_budget: defaults for official playbooks that call an LLM
 through Satori's proxy: the one OpenRouter provider to pin, and the most USD each execution may
 spend (more than 0, at most 1000; 10 by default). The model is the playbook's own (or the job's

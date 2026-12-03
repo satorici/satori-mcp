@@ -2011,18 +2011,14 @@ describe("update_settings", () => {
     expect((await tools.updateSettings({ ai_api_keys: { nope: "k" } })).error).toContain("must be one of");
   });
 
-  it("refuses an OpenRouter key but still disconnects OpenRouter with null", async () => {
+  it("sends a pasted OpenRouter key and disconnects OpenRouter with null", async () => {
     const patch = mockClient("patch", () => current);
-    const keys: Record<string, string | null>[] = [{ openrouter: "sk-or-v1-secret" }, { openai: "sk-secret", openrouter: "" }];
-    for (const ai_api_keys of keys) {
-      const refused = await tools.updateSettings({ ai_api_keys });
-      expect(refused.error).toBe(tools.OPENROUTER_KEY_REFUSED);
-      expect(refused.error).toContain("connect_openrouter");
-    }
-    expect(patch).not.toHaveBeenCalled();
 
+    await tools.updateSettings({ ai_api_keys: { openrouter: "sk-or-v1-secret" } });
     await tools.updateSettings({ ai_api_keys: { openrouter: null } });
-    expect(patch.mock.calls[0]).toEqual(["/settings", { ai: { credentials: { openrouter: null } } }]);
+
+    expect(patch.mock.calls[0]).toEqual(["/settings", { ai: { credentials: { openrouter: "sk-or-v1-secret" } } }]);
+    expect(patch.mock.calls[1]).toEqual(["/settings", { ai: { credentials: { openrouter: null } } }]);
   });
 
   it("sets and resets the defaults of LLM playbooks", async () => {

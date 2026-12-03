@@ -226,10 +226,6 @@ export const AI_PROVIDERS = ["anthropic", "openai", "openrouter"];
 
 export const OPENROUTER_REVOKE_URL = "https://openrouter.ai/settings/keys";
 
-export const OPENROUTER_KEY_REFUSED =
-  "OpenRouter keys are not accepted: OpenRouter connects with OAuth. Use connect_openrouter and have the user " +
-  "open its URL; ai_api_keys.openrouter: null still disconnects it.";
-
 export const OPENROUTER_REJECTED_HINT =
   "OpenRouter refuses the connected key (revoked or expired): connect again with connect_openrouter.";
 
@@ -261,9 +257,6 @@ export const updateSettings = safe(async (args: UpdateSettingsArgs = {}): Promis
   if (args.ai_api_keys) {
     const unknown = Object.keys(args.ai_api_keys).find((provider) => !AI_PROVIDERS.includes(provider));
     if (unknown) return oneOf("ai_api_keys provider", AI_PROVIDERS);
-    // The API refuses a pasted OpenRouter key too; null (disconnect) still goes through
-    const openrouterKey = args.ai_api_keys.openrouter;
-    if (openrouterKey !== undefined && openrouterKey !== null) return { error: OPENROUTER_KEY_REFUSED };
     ai.credentials = args.ai_api_keys;
   }
   const playbooks: Dict = {};
