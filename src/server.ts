@@ -158,10 +158,10 @@ becomes the provider's first one, unless ai_model_id is given; see get_settings 
 ai_model_id alone changes the model of the current provider. ai_api_keys: provider -> API key,
 anthropic or openai only; an OpenRouter key is refused (OpenRouter connects with OAuth: use
 connect_openrouter), and openrouter: null disconnects OpenRouter.
-ai_playbooks_model, ai_playbooks_provider, ai_playbooks_budget: defaults for official playbooks
-that call an LLM through Satori's proxy: an OpenRouter model id, the one OpenRouter provider to
-pin (needs a model it serves), and the most USD each execution may spend (more than 0, at most
-1000; 10 by default). null resets one to its default.
+ai_playbooks_provider, ai_playbooks_budget: defaults for official playbooks that call an LLM
+through Satori's proxy: the one OpenRouter provider to pin, and the most USD each execution may
+spend (more than 0, at most 1000; 10 by default). The model is the playbook's own (or the job's
+MODEL parameter). null resets one to its default.
 notify: any of default (slack, email, discord or telegram), email, slack_workspace,
 slack_channel, discord, telegram. name: the profile's display name.
 automatically_open_fix_prs: open a pull request for each fix without asking.
@@ -185,7 +185,6 @@ Returns the settings as get_settings does; stored secrets are never echoed.`,
         .nullish(),
       name: optStr(),
       automatically_open_fix_prs: z.boolean().nullish(),
-      ai_playbooks_model: optStr(),
       ai_playbooks_provider: optStr(),
       ai_playbooks_budget: z.number().gt(0).lte(tools.PLAYBOOKS_BUDGET_MAX).nullish(),
     },

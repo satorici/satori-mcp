@@ -154,7 +154,7 @@ export const whoami = safe(async (): Promise<Dict> => {
   };
 });
 
-const PLAYBOOKS_FIELDS = ["model", "provider", "budget"];
+const PLAYBOOKS_FIELDS = ["provider", "budget"];
 const OPENROUTER_FIELDS = [
   "source",
   "connected_at",
@@ -243,7 +243,6 @@ export interface UpdateSettingsArgs {
   notify?: Record<string, string | null> | null;
   name?: string | null;
   automatically_open_fix_prs?: boolean | null;
-  ai_playbooks_model?: string | null;
   ai_playbooks_provider?: string | null;
   ai_playbooks_budget?: number | null;
 }
@@ -268,7 +267,6 @@ export const updateSettings = safe(async (args: UpdateSettingsArgs = {}): Promis
     ai.credentials = args.ai_api_keys;
   }
   const playbooks: Dict = {};
-  if (args.ai_playbooks_model !== undefined) playbooks.model = args.ai_playbooks_model;
   if (args.ai_playbooks_provider !== undefined) playbooks.provider = args.ai_playbooks_provider;
   if (args.ai_playbooks_budget !== undefined) {
     const budget = args.ai_playbooks_budget;

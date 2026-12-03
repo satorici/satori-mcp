@@ -1901,7 +1901,7 @@ describe("get_settings", () => {
         model_id: "anthropic/claude-sonnet-4.5",
         credentials: { anthropic: { configured: false }, openai: { configured: false }, openrouter: { configured: true } },
         models: { openrouter: ["anthropic/claude-sonnet-4.5"] },
-        playbooks: { model: "z-ai/glm-4.6", provider: "z-ai", budget: 25 },
+        playbooks: { provider: "z-ai", budget: 25 },
         // Keys the API never sends, to show they would not leak through
         openrouter: { ...openrouter, key: "sk-or-v1-secret" },
         api_key: "sk-or-v1-secret",
@@ -1912,7 +1912,7 @@ describe("get_settings", () => {
       provider: "openrouter",
       credentials_configured: ["openrouter"],
       ready: true,
-      playbooks: { model: "z-ai/glm-4.6", provider: "z-ai", budget: 25 },
+      playbooks: { provider: "z-ai", budget: 25 },
     });
     expect(result.ai.openrouter).toEqual(openrouter);
     expect(result).not.toHaveProperty("hint");
@@ -1935,7 +1935,7 @@ describe("get_settings", () => {
       ai: {
         provider: "openrouter",
         credentials: { openrouter: { configured: true } },
-        playbooks: { model: null, provider: null, budget: 10 },
+        playbooks: { provider: null, budget: 10 },
         openrouter: { source: "oauth", connected_at: null, state: "rejected" },
       },
     }));
@@ -2029,25 +2029,24 @@ describe("update_settings", () => {
     const get = mockClient("get", () => current);
     const patch = mockClient("patch", () => ({
       ...current,
-      ai: { ...current.ai, playbooks: { model: "z-ai/glm-4.6", provider: "z-ai", budget: 2.5 } },
+      ai: { ...current.ai, playbooks: { provider: "z-ai", budget: 2.5 } },
     }));
     const result = await tools.updateSettings({
-      ai_playbooks_model: "z-ai/glm-4.6",
       ai_playbooks_provider: "z-ai",
       ai_playbooks_budget: 2.5,
     });
     await tools.updateSettings({ ai_playbooks_budget: 1000 });
-    await tools.updateSettings({ ai_playbooks_model: null, ai_playbooks_provider: null, ai_playbooks_budget: null });
+    await tools.updateSettings({ ai_playbooks_provider: null, ai_playbooks_budget: null });
     await tools.updateSettings({ ai_playbooks_provider: "z-ai", ai_provider: "openai" });
     expect(patch.mock.calls.map(([, body]) => body)).toEqual([
-      { ai: { playbooks: { model: "z-ai/glm-4.6", provider: "z-ai", budget: 2.5 } } },
+      { ai: { playbooks: { provider: "z-ai", budget: 2.5 } } },
       { ai: { playbooks: { budget: 1000 } } },
-      { ai: { playbooks: { model: null, provider: null, budget: null } } },
+      { ai: { playbooks: { provider: null, budget: null } } },
       { ai: { playbooks: { provider: "z-ai" }, provider: "openai", model_id: "o1" } },
     ]);
     // Only a provider or model change reads the current settings first
     expect(get).toHaveBeenCalledTimes(1);
-    expect(result.ai.playbooks).toEqual({ model: "z-ai/glm-4.6", provider: "z-ai", budget: 2.5 });
+    expect(result.ai.playbooks).toEqual({ provider: "z-ai", budget: 2.5 });
   });
 
   it("refuses a budget out of range", async () => {

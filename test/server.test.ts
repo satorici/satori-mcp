@@ -216,7 +216,7 @@ it("types job, execution, finding and advisory IDs as 21-char public IDs", async
 });
 
 it("checks the LLM playbooks budget before calling the API", async () => {
-  const patch = vi.spyOn(api, "patch").mockResolvedValue({ ai: { playbooks: { model: null, provider: null, budget: 5 } } });
+  const patch = vi.spyOn(api, "patch").mockResolvedValue({ ai: { playbooks: { provider: null, budget: 5 } } });
   for (const ai_playbooks_budget of [0, -2, 1001, "5"]) {
     const result = await client.callTool({ name: "update_settings", arguments: { ai_playbooks_budget } });
     expect(result.isError, String(ai_playbooks_budget)).toBe(true);
