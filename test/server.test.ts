@@ -23,6 +23,7 @@ it("exposes every tool, resource and prompt of the Python server", async () => {
       "whoami",
       "get_settings",
       "update_settings",
+      "connect_openrouter",
       "recommend_playbook",
       "run_playbook",
       "run_local",
@@ -212,6 +213,19 @@ it("types job, execution, finding and advisory IDs as 21-char public IDs", async
   }
   const comment = listed.find((t) => t.name === "delete_finding_comment")!.inputSchema.properties as any;
   expect(comment.comment_id.type).toBe("integer");
+});
+
+it("checks the LLM playbooks budget before calling the API", async () => {
+  const patch = vi.spyOn(api, "patch").mockResolvedValue({ ai: { playbooks: { model: null, provider: null, budget: 5 } } });
+  for (const ai_playbooks_budget of [0, -2, 1001, "5"]) {
+    const result = await client.callTool({ name: "update_settings", arguments: { ai_playbooks_budget } });
+    expect(result.isError, String(ai_playbooks_budget)).toBe(true);
+  }
+  expect(patch).not.toHaveBeenCalled();
+
+  const ok = await client.callTool({ name: "update_settings", arguments: { ai_playbooks_budget: 5 } });
+  expect(ok.isError).toBeFalsy();
+  expect(patch).toHaveBeenCalledWith("/settings", { ai: { playbooks: { budget: 5 } } });
 });
 
 it("rejects integer and malformed public IDs before calling the API", async () => {

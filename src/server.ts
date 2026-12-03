@@ -23,7 +23,8 @@ export const INSTRUCTIONS =
   "generate_finding_fix writes a fix for a confirmed finding and open_finding_fix_pull_request opens its " +
   "pull request on GitHub (each only when asked); get_finding_fix reads the latest fix and its diff. " +
   "get_settings shows whether the AI key and GitHub PAT those need are set; update_settings changes settings (only when asked, " +
-  "and only with values the user gave you). " +
+  "and only with values the user gave you). connect_openrouter connects an OpenRouter account through the browser " +
+  "(only when asked; OpenRouter keys are never pasted). " +
   "create_security_advisory / publish_security_advisory / publish_issue / publish_report / update_advisory / " +
   "update_advisory_visibility / delete_security_advisory only when asked; get_advisory, get_advisory_status " +
   "and get_report_channel are read-only. publish_report picks advisory or issue for the repository. " +
@@ -135,8 +136,13 @@ export function createServer(): McpServer {
     `The account's settings (read-only): whether a GitHub PAT is stored, the AI provider and model,
 which providers have an API key, whether AI is \`ready\` (analyze_finding, analyze_execution and
 generate_finding_fix are refused otherwise), and the notification destinations.
+\`ai.playbooks\` is what official playbooks that call an LLM through Satori's proxy use by default:
+OpenRouter \`model\` and pinned \`provider\` (null: the playbook's own) and \`budget\`, the most USD
+each execution may spend (10 unless set). \`ai.openrouter\` is null until an OpenRouter account is
+connected, else its \`state\` (active, rejected: connect again, unknown), label, limit,
+limit_remaining, usage (USD) and expiry as OpenRouter reports them.
 Secrets are never returned. When something is missing, the user sets it at \`settings_url\`, or
-gives you the value for update_settings.`,
+gives you the value for update_settings (OpenRouter: connect_openrouter).`,
     {},
     () => tools.getSettings(),
   );
@@ -149,7 +155,13 @@ never invent, guess or reuse a token or key from elsewhere.
 Pass only what changes; null clears a setting. github_token: the GitHub PAT used to publish
 advisories and issues. ai_provider: anthropic, openai or openrouter (its model stays, or
 becomes the provider's first one, unless ai_model_id is given; see get_settings \`ai.models\`).
-ai_model_id alone changes the model of the current provider. ai_api_keys: provider -> API key.
+ai_model_id alone changes the model of the current provider. ai_api_keys: provider -> API key,
+anthropic or openai only; an OpenRouter key is refused (OpenRouter connects with OAuth: use
+connect_openrouter), and openrouter: null disconnects OpenRouter.
+ai_playbooks_model, ai_playbooks_provider, ai_playbooks_budget: defaults for official playbooks
+that call an LLM through Satori's proxy: an OpenRouter model id, the one OpenRouter provider to
+pin (needs a model it serves), and the most USD each execution may spend (more than 0, at most
+1000; 10 by default). null resets one to its default.
 notify: any of default (slack, email, discord or telegram), email, slack_workspace,
 slack_channel, discord, telegram. name: the profile's display name.
 automatically_open_fix_prs: open a pull request for each fix without asking.
@@ -173,8 +185,24 @@ Returns the settings as get_settings does; stored secrets are never echoed.`,
         .nullish(),
       name: optStr(),
       automatically_open_fix_prs: z.boolean().nullish(),
+      ai_playbooks_model: optStr(),
+      ai_playbooks_provider: optStr(),
+      ai_playbooks_budget: z.number().gt(0).lte(tools.PLAYBOOKS_BUDGET_MAX).nullish(),
     },
     (args) => tools.updateSettings(args),
+  );
+
+  tool(
+    "connect_openrouter",
+    `Start connecting the user's OpenRouter account (only when asked). Returns \`url\`, OpenRouter's
+consent page: tell the user to open it in their browser and approve; it expires in 10 minutes.
+OpenRouter then returns the browser to the Satori dashboard, which finishes the connection and
+stores the key (never shown to you). Afterwards get_settings shows \`ai.openrouter\`; AI analysis
+uses it once ai_provider is openrouter. Connecting again replaces the key; update_settings
+ai_api_keys {openrouter: null} disconnects, and the user revokes it at
+https://openrouter.ai/settings/keys.`,
+    {},
+    () => tools.connectOpenrouter(),
   );
 
   tool(

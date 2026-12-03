@@ -34,6 +34,19 @@ MCP client config:
 Agent setup (Cursor, Claude Code, Codex), verification rules, and using Satori as a
 subagent after implementing a feature: https://docs-v2.satori.ci/modes/mcp
 
+### AI settings
+
+`get_settings` shows the AI provider, which providers have a key (never the key), the
+defaults of official playbooks that call an LLM through Satori's proxy (`ai.playbooks`: model,
+pinned provider, budget in USD per execution, 10 by default) and the OpenRouter connection
+(`ai.openrouter`: state, limit, usage; null until connected). `update_settings` takes
+Anthropic and OpenAI keys and the `ai_playbooks_model`, `ai_playbooks_provider` and
+`ai_playbooks_budget` defaults (null resets one). OpenRouter keys are not pasted: OpenRouter
+connects with OAuth. `connect_openrouter` returns OpenRouter's consent URL for the user to open
+in a browser; OpenRouter then returns to the dashboard, which finishes the connection.
+`ai_api_keys: {"openrouter": null}` disconnects it, and the key is revoked at
+https://openrouter.ai/settings/keys.
+
 Pin a version with `github:satorici/satori-mcp#<tag-or-sha>`. npx caches git installs, so to
 pick up new commits on `main` use an explicit ref or clear the cache (`npm cache clean --force`).
 

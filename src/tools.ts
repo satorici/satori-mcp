@@ -83,7 +83,7 @@ function expandUser(path: string): string {
 const isDir = (path: string) => existsSync(path) && statSync(path).isDirectory();
 const isFile = (path: string) => existsSync(path) && statSync(path).isFile();
 
-export const AI_ANALYSIS_409_HINT = `An AI provider and its API key have to be set first: get_settings shows what is missing. The user sets them at ${SETTINGS_URL}, or gives them to you for update_settings.`;
+export const AI_ANALYSIS_409_HINT = `An AI provider and its API key have to be set first: get_settings shows what is missing. The user sets them at ${SETTINGS_URL}, or gives them to you for update_settings (OpenRouter connects with connect_openrouter instead).`;
 
 export const PUBLISH_ADVISORY_409_HINT = `Conflict: advisory may already be published, or no GitHub PAT is stored (see get_settings; set at ${SETTINGS_URL} or with update_settings).`;
 
@@ -154,6 +154,21 @@ export const whoami = safe(async (): Promise<Dict> => {
   };
 });
 
+const PLAYBOOKS_FIELDS = ["model", "provider", "budget"];
+const OPENROUTER_FIELDS = [
+  "source",
+  "connected_at",
+  "state",
+  "label",
+  "limit",
+  "limit_remaining",
+  "usage",
+  "expires_at",
+];
+
+const pick = (dict: Dict, fields: string[]): Dict =>
+  Object.fromEntries(fields.filter((field) => field in dict).map((field) => [field, dict[field]]));
+
 /** Settings as the tools show them: which secrets are stored, never their values. */
 function shapeSettings(settings: Dict): Dict {
   const ai = settings.ai ?? {};
@@ -173,6 +188,10 @@ function shapeSettings(settings: Dict): Dict {
       credentials_configured: withKey,
       ready: aiReady,
       models: ai.models ?? {},
+      // Defaults of official playbooks that call an LLM through Satori's proxy
+      playbooks: ai.playbooks ? pick(ai.playbooks, PLAYBOOKS_FIELDS) : null,
+      // The OpenRouter key's status as OpenRouter reports it; only these fields, so a key never shows
+      openrouter: ai.openrouter ? pick(ai.openrouter, OPENROUTER_FIELDS) : null,
     },
     notify: settings.notify ?? {},
     automatically_open_fix_prs: settings.automation?.automatically_open_fix_prs ?? null,
@@ -184,19 +203,37 @@ function shapeSettings(settings: Dict): Dict {
     missing.push(
       provider === null
         ? "no AI provider is selected (AI analysis and AI fixes are refused)"
-        : `no API key is stored for the AI provider ${provider} (AI analysis and AI fixes are refused)`,
+        : provider === "openrouter"
+          ? "OpenRouter is the AI provider but is not connected (AI analysis and AI fixes are refused; connect it with connect_openrouter)"
+          : `no API key is stored for the AI provider ${provider} (AI analysis and AI fixes are refused)`,
     );
   }
   if (!githubPat) missing.push("no GitHub PAT is stored (publishing advisories and issues is refused)");
+  const hints: string[] = [];
   if (missing.length) {
-    result.hint = `Missing: ${missing.join("; ")}. The user sets them at settings_url, or gives you the values for update_settings.`;
+    hints.push(
+      `Missing: ${missing.join("; ")}. The user sets them at settings_url, or gives you the values for update_settings.`,
+    );
   }
+  if (ai.openrouter?.state === "rejected") hints.push(OPENROUTER_REJECTED_HINT);
+  if (hints.length) result.hint = hints.join(" ");
   return result;
 }
 
 export const getSettings = safe(async (): Promise<Dict> => shapeSettings(await client.get("/settings")));
 
 export const AI_PROVIDERS = ["anthropic", "openai", "openrouter"];
+
+export const OPENROUTER_REVOKE_URL = "https://openrouter.ai/settings/keys";
+
+export const OPENROUTER_KEY_REFUSED =
+  "OpenRouter keys are not accepted: OpenRouter connects with OAuth. Use connect_openrouter and have the user " +
+  "open its URL; ai_api_keys.openrouter: null still disconnects it.";
+
+export const OPENROUTER_REJECTED_HINT =
+  "OpenRouter refuses the connected key (revoked or expired): connect again with connect_openrouter.";
+
+export const PLAYBOOKS_BUDGET_MAX = 1000;
 
 export interface UpdateSettingsArgs {
   github_token?: string | null;
@@ -206,6 +243,9 @@ export interface UpdateSettingsArgs {
   notify?: Record<string, string | null> | null;
   name?: string | null;
   automatically_open_fix_prs?: boolean | null;
+  ai_playbooks_model?: string | null;
+  ai_playbooks_provider?: string | null;
+  ai_playbooks_budget?: number | null;
 }
 
 /** null clears a setting and a missing argument leaves it alone, so the two are told apart here. */
@@ -222,8 +262,22 @@ export const updateSettings = safe(async (args: UpdateSettingsArgs = {}): Promis
   if (args.ai_api_keys) {
     const unknown = Object.keys(args.ai_api_keys).find((provider) => !AI_PROVIDERS.includes(provider));
     if (unknown) return oneOf("ai_api_keys provider", AI_PROVIDERS);
+    // The API refuses a pasted OpenRouter key too; null (disconnect) still goes through
+    const openrouterKey = args.ai_api_keys.openrouter;
+    if (openrouterKey !== undefined && openrouterKey !== null) return { error: OPENROUTER_KEY_REFUSED };
     ai.credentials = args.ai_api_keys;
   }
+  const playbooks: Dict = {};
+  if (args.ai_playbooks_model !== undefined) playbooks.model = args.ai_playbooks_model;
+  if (args.ai_playbooks_provider !== undefined) playbooks.provider = args.ai_playbooks_provider;
+  if (args.ai_playbooks_budget !== undefined) {
+    const budget = args.ai_playbooks_budget;
+    if (budget !== null && !(Number.isFinite(budget) && budget > 0 && budget <= PLAYBOOKS_BUDGET_MAX)) {
+      return { error: `ai_playbooks_budget must be more than 0 and at most ${PLAYBOOKS_BUDGET_MAX} (USD per execution).` };
+    }
+    playbooks.budget = budget;
+  }
+  if (Object.keys(playbooks).length) ai.playbooks = playbooks;
   if (args.ai_provider === null) {
     if (args.ai_model_id) return { error: "ai_model_id needs an ai_provider." };
     ai.provider = null;
@@ -243,6 +297,19 @@ export const updateSettings = safe(async (args: UpdateSettingsArgs = {}): Promis
 
   if (!Object.keys(body).length) return { error: "Nothing to change: pass at least one setting." };
   return shapeSettings(await client.patch("/settings", body));
+});
+
+/** OpenRouter's consent page; after consent OpenRouter returns the browser to the dashboard, which stores the key. */
+export const connectOpenrouter = safe(async (): Promise<Dict> => {
+  const { url } = await client.post<Dict>("/settings/ai/openrouter/authorize", {});
+  return {
+    url,
+    hint:
+      "Ask the user to open this URL in their browser and approve Satori on OpenRouter (it expires in 10 minutes). " +
+      "OpenRouter returns them to the Satori dashboard, which finishes the connection; get_settings then shows " +
+      "ai.openrouter. AI analysis and fixes use OpenRouter only once ai_provider is openrouter (update_settings). " +
+      `The key can be revoked at ${OPENROUTER_REVOKE_URL}.`,
+  };
 });
 
 export async function bundleSource(

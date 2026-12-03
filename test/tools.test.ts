@@ -1872,6 +1872,76 @@ describe("get_settings", () => {
     expect(noKey.ai.ready).toBe(false);
     expect(noKey.hint).toContain("no API key is stored for the AI provider anthropic");
     expect(noKey.hint).not.toContain("GitHub PAT");
+
+    mockClient("get", () => ({
+      github: { token: { configured: true } },
+      ai: { provider: "openrouter", credentials: { openrouter: { configured: false } } },
+    }));
+    const notConnected = await tools.getSettings();
+    expect(notConnected.ai.ready).toBe(false);
+    expect(notConnected.hint).toContain("OpenRouter is the AI provider but is not connected");
+    expect(notConnected.hint).toContain("connect_openrouter");
+  });
+
+  it("shows the playbooks defaults and the OpenRouter connection, never a key", async () => {
+    const openrouter = {
+      source: "oauth",
+      connected_at: "2026-12-03T10:00:00Z",
+      state: "active",
+      label: "Satori",
+      limit: 1000,
+      limit_remaining: 990.5,
+      usage: 9.5,
+      expires_at: null,
+    };
+    mockClient("get", () => ({
+      github: { token: { configured: true } },
+      ai: {
+        provider: "openrouter",
+        model_id: "anthropic/claude-sonnet-4.5",
+        credentials: { anthropic: { configured: false }, openai: { configured: false }, openrouter: { configured: true } },
+        models: { openrouter: ["anthropic/claude-sonnet-4.5"] },
+        playbooks: { model: "z-ai/glm-4.6", provider: "z-ai", budget: 25 },
+        // Keys the API never sends, to show they would not leak through
+        openrouter: { ...openrouter, key: "sk-or-v1-secret" },
+        api_key: "sk-or-v1-secret",
+      },
+    }));
+    const result = await tools.getSettings();
+    expect(result.ai).toMatchObject({
+      provider: "openrouter",
+      credentials_configured: ["openrouter"],
+      ready: true,
+      playbooks: { model: "z-ai/glm-4.6", provider: "z-ai", budget: 25 },
+    });
+    expect(result.ai.openrouter).toEqual(openrouter);
+    expect(result).not.toHaveProperty("hint");
+    expect(JSON.stringify(result)).not.toContain("sk-or-v1");
+  });
+
+  it("reports an unconnected OpenRouter and missing playbooks defaults as null", async () => {
+    mockClient("get", () => ({
+      github: { token: { configured: true } },
+      ai: { provider: "anthropic", credentials: { anthropic: { configured: true } } },
+    }));
+    const result = await tools.getSettings();
+    expect(result.ai.openrouter).toBeNull();
+    expect(result.ai.playbooks).toBeNull();
+  });
+
+  it("says to connect again when OpenRouter rejects the key", async () => {
+    mockClient("get", () => ({
+      github: { token: { configured: true } },
+      ai: {
+        provider: "openrouter",
+        credentials: { openrouter: { configured: true } },
+        playbooks: { model: null, provider: null, budget: 10 },
+        openrouter: { source: "oauth", connected_at: null, state: "rejected" },
+      },
+    }));
+    const result = await tools.getSettings();
+    expect(result.ai.ready).toBe(true);
+    expect(result.hint).toBe(tools.OPENROUTER_REJECTED_HINT);
   });
 });
 
@@ -1939,6 +2009,86 @@ describe("update_settings", () => {
     expect((await tools.updateSettings({ ai_provider: "nope" })).error).toContain("ai_provider must be one of");
     expect((await tools.updateSettings({ ai_model_id: "m" })).error).toContain("Select a provider first");
     expect((await tools.updateSettings({ ai_api_keys: { nope: "k" } })).error).toContain("must be one of");
+  });
+
+  it("refuses an OpenRouter key but still disconnects OpenRouter with null", async () => {
+    const patch = mockClient("patch", () => current);
+    const keys: Record<string, string | null>[] = [{ openrouter: "sk-or-v1-secret" }, { openai: "sk-secret", openrouter: "" }];
+    for (const ai_api_keys of keys) {
+      const refused = await tools.updateSettings({ ai_api_keys });
+      expect(refused.error).toBe(tools.OPENROUTER_KEY_REFUSED);
+      expect(refused.error).toContain("connect_openrouter");
+    }
+    expect(patch).not.toHaveBeenCalled();
+
+    await tools.updateSettings({ ai_api_keys: { openrouter: null } });
+    expect(patch.mock.calls[0]).toEqual(["/settings", { ai: { credentials: { openrouter: null } } }]);
+  });
+
+  it("sets and resets the defaults of LLM playbooks", async () => {
+    const get = mockClient("get", () => current);
+    const patch = mockClient("patch", () => ({
+      ...current,
+      ai: { ...current.ai, playbooks: { model: "z-ai/glm-4.6", provider: "z-ai", budget: 2.5 } },
+    }));
+    const result = await tools.updateSettings({
+      ai_playbooks_model: "z-ai/glm-4.6",
+      ai_playbooks_provider: "z-ai",
+      ai_playbooks_budget: 2.5,
+    });
+    await tools.updateSettings({ ai_playbooks_budget: 1000 });
+    await tools.updateSettings({ ai_playbooks_model: null, ai_playbooks_provider: null, ai_playbooks_budget: null });
+    await tools.updateSettings({ ai_playbooks_provider: "z-ai", ai_provider: "openai" });
+    expect(patch.mock.calls.map(([, body]) => body)).toEqual([
+      { ai: { playbooks: { model: "z-ai/glm-4.6", provider: "z-ai", budget: 2.5 } } },
+      { ai: { playbooks: { budget: 1000 } } },
+      { ai: { playbooks: { model: null, provider: null, budget: null } } },
+      { ai: { playbooks: { provider: "z-ai" }, provider: "openai", model_id: "o1" } },
+    ]);
+    // Only a provider or model change reads the current settings first
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(result.ai.playbooks).toEqual({ model: "z-ai/glm-4.6", provider: "z-ai", budget: 2.5 });
+  });
+
+  it("refuses a budget out of range", async () => {
+    const patch = mockClient("patch", () => current);
+    for (const ai_playbooks_budget of [0, -1, 1000.01, Number.NaN]) {
+      expect((await tools.updateSettings({ ai_playbooks_budget })).error).toContain(
+        "ai_playbooks_budget must be more than 0 and at most 1000",
+      );
+    }
+    expect(patch).not.toHaveBeenCalled();
+  });
+
+  it("passes on the API's refusal of a provider that does not serve the model", async () => {
+    const { HttpStatusError } = await import("../src/errors.js");
+    mockClient("patch", () => {
+      throw new HttpStatusError(400, '{"detail":"z-ai doesn\'t serve openai/gpt-5 on OpenRouter"}', "http://x");
+    });
+    const result = await tools.updateSettings({ ai_playbooks_provider: "z-ai" });
+    expect(result).toMatchObject({ status: 400 });
+    expect(result.error).toContain("doesn't serve");
+  });
+});
+
+describe("connect_openrouter", () => {
+  it("returns OpenRouter's consent URL for the user to open", async () => {
+    const consent = "https://openrouter.ai/auth?callback_url=https%3A%2F%2Fdashboard.satori.ci&code_challenge=x";
+    const post = mockClient("post", () => ({ url: consent }));
+    const result = await tools.connectOpenrouter();
+    expect(post).toHaveBeenCalledWith("/settings/ai/openrouter/authorize", {});
+    expect(result.url).toBe(consent);
+    expect(result.hint).toContain("open this URL in their browser");
+    expect(result.hint).toContain("dashboard");
+    expect(result.hint).toContain("get_settings");
+  });
+
+  it("turns an API error into an error object", async () => {
+    const { HttpStatusError } = await import("../src/errors.js");
+    mockClient("post", () => {
+      throw new HttpStatusError(503, '{"detail":"OpenRouter is unavailable"}', "http://x");
+    });
+    expect(await tools.connectOpenrouter()).toMatchObject({ status: 503, error: expect.stringContaining("unavailable") });
   });
 });
 
