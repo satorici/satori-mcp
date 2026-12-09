@@ -18,6 +18,7 @@ import { ApiTimeoutError, AuthError, HttpStatusError, SatoriError } from "./erro
 import { LOGIN_COMMAND } from "./login.js";
 import { cloneRepo, originRepository, requireGit } from "./git.js";
 import { runLocalJob } from "./local/localRun.js";
+import { CHANGED_INPUTS, changedScope, scopeParameters, type ChangedScope } from "./changed.js";
 import { loadExecutionOutputs, runTestFilter } from "./outputs.js";
 import { pyRepr, pyTuple } from "./pyrepr.js";
 import * as recommend from "./recommend.js";
@@ -69,6 +70,7 @@ export const deps = {
   sleep: (ms: number) => sleep(ms),
   now: () => performance.now(),
   runLocalJob,
+  changedScope,
   originRepository,
   loadExecutionOutputs,
 };
@@ -303,10 +305,12 @@ export const connectOpenrouter = safe(async (): Promise<Dict> => {
   };
 });
 
+/** `dropInputs`: top-level inputs the job passes as parameters, see bundle.dropRootInputs. */
 export async function bundleSource(
   playbookPath?: string | null,
   playbookYaml?: string | null,
   playbookUri?: string | null,
+  dropInputs: readonly string[] = [],
 ): Promise<string> {
   if ([playbookPath, playbookYaml, playbookUri].filter(Boolean).length !== 1) {
     throw new SatoriError("Provide exactly one of playbook_path, playbook_yaml or playbook_uri.");
@@ -327,7 +331,7 @@ export async function bundleSource(
     try {
       const path = join(tmp, ".satori.yml");
       writeFileSync(path, playbookYaml);
-      bundle = makeBundle(path);
+      bundle = makeBundle(path, dropInputs);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
@@ -336,7 +340,7 @@ export async function bundleSource(
     if (!isFile(path) || ![".yml", ".yaml"].includes(extname(path))) {
       throw new SatoriError(`playbook_path must be an existing .yml file: ${playbookPath}`);
     }
-    bundle = makeBundle(path);
+    bundle = makeBundle(path, dropInputs);
   }
   return uploadBundle(bundle);
 }
@@ -668,6 +672,8 @@ export interface RunLocalArgs extends PlaybookSourceArgs {
   directory?: string | null;
   parameters?: Record<string, string[]> | null;
   run?: string[] | null;
+  changed?: boolean;
+  since?: string | null;
   tags?: Record<string, string> | null;
   visibility?: string | null;
   timeout_seconds?: number;
@@ -683,8 +689,24 @@ export const runLocal = safe(async (args: RunLocalArgs = {}): Promise<Dict> => {
   }
   const visibility = (args.visibility ?? "PRIVATE").toUpperCase();
   if (!VISIBILITIES.includes(visibility)) return oneOf("visibility", VISIBILITIES);
+  const changed = Boolean(args.changed || args.since);
+  if (changed && repository) {
+    return { error: "changed runs on a local checkout; a repository clone has no changes. Use directory." };
+  }
 
-  const source = await bundleSource(args.playbook_path, args.playbook_yaml, args.playbook_uri);
+  let parameters = args.parameters || {};
+  let scope: ChangedScope | null = null;
+  let dropInputs: readonly string[] = [];
+  if (changed) {
+    scope = await deps.changedScope(requireGit(), directory ? expandUser(directory) : ".", args.since || "HEAD");
+    if (scope.mode === "changed") {
+      // Explicit parameters win over the detected ones.
+      parameters = { ...scopeParameters(scope), ...parameters };
+      dropInputs = CHANGED_INPUTS;
+    }
+  }
+
+  const source = await bundleSource(args.playbook_path, args.playbook_yaml, args.playbook_uri, dropInputs);
   const timeout = clamp(timeoutSeconds, 1, LOCAL_MAX_TIMEOUT);
 
   let cloneTmpdir: string | null = null;
@@ -697,7 +719,7 @@ export const runLocal = safe(async (args: RunLocalArgs = {}): Promise<Dict> => {
       workdir = await cloneRepo(git, repository, cloneTmpdir);
     }
     outcome = await deps.runLocalJob(source, {
-      parameters: args.parameters || {},
+      parameters,
       tags: args.tags || {},
       visibility,
       // `repository` names it; otherwise it is the checkout the commands run in.
@@ -717,6 +739,15 @@ export const runLocal = safe(async (args: RunLocalArgs = {}): Promise<Dict> => {
     playbook_source: source,
     execution_id: outcome.executionId,
   };
+  if (scope) {
+    result.scope = {
+      mode: scope.mode,
+      since: scope.since,
+      files: scope.files.slice(0, 50),
+      files_count: scope.files.length,
+      ...(scope.reason ? { reason: scope.reason } : {}),
+    };
+  }
   if (outcome.timedOut) result.timed_out = true;
   if (outcome.executionId === null) {
     result.hint =

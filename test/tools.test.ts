@@ -2337,6 +2337,53 @@ describe("run_local", () => {
     expect(origin).toHaveBeenLastCalledWith(undefined);
     expect(runLocalJob.mock.calls[1][1]).toMatchObject({ repository: "acme/app" });
   });
+
+  it("changed passes the changed files and reports the scope", async () => {
+    const runLocalJob = vi
+      .spyOn(tools.deps, "runLocalJob")
+      .mockResolvedValue({ job: { id: pid(5) }, executionId: null, report: null, timedOut: false });
+    vi.spyOn(tools.deps, "originRepository").mockResolvedValue(null);
+    const scope = vi
+      .spyOn(tools.deps, "changedScope")
+      .mockResolvedValue({ mode: "changed", since: "main", files: ["src/a.ts", "b c.ts"], reason: null });
+    mockClient("postForm", () => "b1");
+
+    const result = await tools.runLocal({
+      playbook_yaml: "CHANGED_FILES: [['.']]\nlint:\n  run:\n  - eslint ${{CHANGED_FILES}}\n",
+      directory: tmp,
+      since: "main",
+      parameters: { X: ["1"] },
+    });
+
+    expect(scope).toHaveBeenCalledWith(expect.any(String), tmp, "main");
+    expect(runLocalJob.mock.calls[0][1]!.parameters).toEqual({
+      CHANGED_FILES: ["src/a.ts 'b c.ts'"],
+      CHANGED_SINCE: ["main"],
+      X: ["1"],
+    });
+    expect(result.scope).toEqual({ mode: "changed", since: "main", files: ["src/a.ts", "b c.ts"], files_count: 2 });
+  });
+
+  it("changed falls back to a full run and refuses a repository clone", async () => {
+    const runLocalJob = vi
+      .spyOn(tools.deps, "runLocalJob")
+      .mockResolvedValue({ job: { id: pid(5) }, executionId: null, report: null, timedOut: false });
+    vi.spyOn(tools.deps, "originRepository").mockResolvedValue(null);
+    vi.spyOn(tools.deps, "changedScope").mockResolvedValue({
+      mode: "full",
+      since: "HEAD",
+      files: ["package.json"],
+      reason: "package.json changed",
+    });
+    mockClient("postForm", () => "b1");
+
+    const result = await tools.runLocal({ playbook_yaml: "cmd: [echo hi]\n", directory: tmp, changed: true });
+    expect(runLocalJob.mock.calls[0][1]!.parameters).toEqual({});
+    expect(result.scope).toMatchObject({ mode: "full", reason: "package.json changed" });
+
+    const refused = await tools.runLocal({ playbook_yaml: "cmd: [echo hi]\n", repository: "a/b", changed: true });
+    expect(refused.error).toContain("no changes");
+  });
 });
 
 describe("create_ssh_session", () => {

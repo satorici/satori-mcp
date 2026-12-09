@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { zipSync, type Zippable } from "fflate";
-import { parse } from "yaml";
+import { parse, stringify } from "yaml";
 import { client } from "./api.js";
 import { SATORI_HOME } from "./constants.js";
 
@@ -29,12 +29,34 @@ export function* dumpFileUris(playbook: unknown): Generator<string> {
   }
 }
 
-export function makeBundle(playbookPath: string): Uint8Array {
+const isInputNode = (value: unknown) =>
+  Array.isArray(value) && value.length > 0 && value.every((item) => Array.isArray(item));
+
+/**
+ * The playbook without its top-level input definitions named `names`.
+ *
+ * The server resolves a variable from the closest definition, so an input defined at the root
+ * of the playbook wins over a job parameter of the same name (in an imported playbook the
+ * parameter wins). Dropping the root definition lets the parameter replace it; the YAML is only
+ * rewritten when something is dropped.
+ */
+export function dropRootInputs(raw: Uint8Array, names: readonly string[]): Uint8Array {
+  const playbook = parse(Buffer.from(raw).toString("utf-8"));
+  if (playbook === null || typeof playbook !== "object" || Array.isArray(playbook)) return raw;
+  const drop = names.filter((name) => isInputNode(playbook[name]));
+  if (!drop.length) return raw;
+  for (const name of drop) delete playbook[name];
+  return new TextEncoder().encode(stringify(playbook));
+}
+
+/** Zip the playbook (as `.satori.yml`) with the files it references; `dropInputs`: see dropRootInputs. */
+export function makeBundle(playbookPath: string, dropInputs: readonly string[] = []): Uint8Array {
   const raw = readFileSync(playbookPath);
   const playbook = parse(raw.toString("utf-8"));
   const playbookDir = dirname(playbookPath);
+  const root = dropInputs.length ? dropRootInputs(new Uint8Array(raw), dropInputs) : new Uint8Array(raw);
 
-  const files: Zippable = { ".satori.yml": [new Uint8Array(raw), { mtime: ZIP_MTIME, level: 0 }] };
+  const files: Zippable = { ".satori.yml": [root, { mtime: ZIP_MTIME, level: 0 }] };
   for (const uri of dumpFileUris(playbook)) {
     const path = uri.slice("file://".length);
     if (!(path in files)) {

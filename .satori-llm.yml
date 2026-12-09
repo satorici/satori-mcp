@@ -2,6 +2,10 @@
 settings:
   name: satori-mcp quality
   image: node:22-slim
+# Defaults for a full run; run_local changed=true (or `satori-v2 local --changed`) passes
+# the git ref instead, and vitest runs only the tests related to the changed files.
+CHANGED_SINCE:
+- - ""
 types:
   tsc:
     assertReturnCode: 0
@@ -12,8 +16,9 @@ unit:
   node_tests:
     assertReturnCode: 0
     setSeverity: 2
+    setShell: true
     run:
-    - corepack pnpm run test
+    - if [ -n "${{CHANGED_SINCE}}" ]; then corepack pnpm exec vitest run --changed="${{CHANGED_SINCE}}" --passWithNoTests; else corepack pnpm exec vitest run; fi
 security:
   node_audit:
     setSeverity: 1

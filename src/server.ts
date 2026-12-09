@@ -46,7 +46,9 @@ export const INSTRUCTIONS =
   "their approval. Before editing code, run_local .satori-llm.yml once as a baseline; " +
   "if a check fails because a tool or deps are missing, install on the host and re-run " +
   "(do not add install: to .satori-llm.yml); afterwards fix only failures that were " +
-  "not in the baseline. " +
+  "not in the baseline. While iterating, run_local with changed=true checks only what your " +
+  "changes affect (playbooks that read ${{CHANGED_FILES}} / ${{CHANGED_SINCE}}); run it once " +
+  "without changed before you finish. " +
   "Every tool acts on the active organization (whoami, list_organizations: switch with " +
   "use_organization / use_personal_account, saved to the CLI config like `satori-v2 organization ID use`, " +
   "or SATORI_ORGANIZATION), else the user's own account. " +
@@ -225,7 +227,8 @@ the user's approval.
 Workflow: run_local \`.satori-llm.yml\` BEFORE changing code to capture a baseline.
 If a check fails because a tool or deps are missing, install on the host and re-run —
 do not add \`install:\` to \`.satori-llm.yml\`. After each change fix only the failures
-that are not in the baseline.`,
+that are not in the baseline. While iterating use run_local(changed=true), and a full
+run_local once before finishing.`,
     { directory: optStr(), prefs: z.record(z.string(), z.any()).nullish() },
     (args) => tools.recommendPlaybook(args),
   );
@@ -305,8 +308,14 @@ playbook_path, playbook_yaml or playbook_uri. Working directory: \`repository\`
 ("owner/repo", shallow-cloned to a temp dir) OR \`directory\` (existing local dir);
 default is the server's current directory. Without \`repository\`, the run is linked to the
 GitHub repo of the working directory's git \`origin\` remote, if any. \`run\` limits execution to test paths with
-those prefixes. timeout_seconds max 3600. \`tags\` are key -> value words to find the run with
-later; visibility: PUBLIC, PRIVATE or UNLISTED (default PRIVATE).
+those prefixes. timeout_seconds max 3600.
+\`changed\` (needs \`directory\` or the current directory, not \`repository\`) runs only what your
+changes affect: it passes the files changed since \`since\` (default HEAD: uncommitted and
+untracked) as \${{CHANGED_FILES}} and the ref as \${{CHANGED_SINCE}}, replacing the playbook's own
+defaults for them, so checks that read them narrow themselves. It runs everything when nothing
+changed or a manifest, lockfile, tool config or playbook did; \`scope\` in the result says which
+(mode changed or full, reason). Use it while iterating and a full run before finishing.
+\`tags\` are key -> value words to find the run with later; visibility: PUBLIC, PRIVATE or UNLISTED (default PRIVATE).
 Returns the same shape as run_playbook; analyze with get_execution_output and list_findings.`,
     {
       ...playbookSource,
@@ -314,6 +323,8 @@ Returns the same shape as run_playbook; analyze with get_execution_output and li
       directory: optStr(),
       parameters: parameters(),
       run: z.array(z.string()).nullish(),
+      changed: z.boolean().default(false),
+      since: optStr(),
       tags: z.record(z.string(), z.string()).nullish(),
       visibility: optStr(),
       timeout_seconds: int().default(tools.LOCAL_DEFAULT_TIMEOUT),
