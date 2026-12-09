@@ -1,6 +1,6 @@
 import type { ResultCache } from "./models.js";
 
-const RESULT_REF_PATTERN = /\$\{\{\w+(?:\.\w+)*\.(?:std(?:out|err)(?:\.strip\(\))?|return_code)\}\}/g;
+export const RESULT_REF_PATTERN = /\$\{\{\w+(?:\.\w+)*\.(?:std(?:out|err)(?:\.strip\(\))?|return_code)\}\}/g;
 
 type Field = "stdout" | "stderr" | "return_code";
 

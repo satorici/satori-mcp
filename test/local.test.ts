@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { describe, expect, it } from "vitest";
-import type { CommandData, CommandLine } from "../src/local/models.js";
+import type { CommandData, CommandLine, Result } from "../src/local/models.js";
 import { Flag, processCommands, runCommand, TimedOut } from "../src/local/runner.js";
 import { shlexSplit } from "../src/local/shlex.js";
 import { replaceResults, replaceTestcase } from "../src/local/utils.js";
@@ -91,6 +91,84 @@ it("streams stdout before the command exits", async () => {
   const firstChaudate = chunks.find(([, c]) => c.includes("chaudate"))![0];
   expect(firstHola).toBeLessThan(0.2);
   expect(firstChaudate).toBeGreaterThanOrEqual(0.25);
+});
+
+describe("setParallel across groups", () => {
+  /** One command per group path, all with setShell plus `settings`. */
+  const groups = (pairs: [string, string][], settings: Record<string, unknown> = {}) => ({
+    lines: pairs.map(([path, original]): CommandLine => ({ path, original, testcase: {} })),
+    data: Object.fromEntries(pairs.map(([path]) => [path, { settings: { setShell: true, ...settings } }])),
+  });
+
+  async function timed(pairs: [string, string][], settings: Record<string, unknown> = {}, options = {}) {
+    const { lines: commandLines, data } = groups(pairs, settings);
+    const start = performance.now();
+    const items: [string, Result][] = [];
+    for await (const [cl, result] of processCommands(commandLines, data, options)) items.push([cl.path, result]);
+    return { items, elapsed: (performance.now() - start) / 1000 };
+  }
+
+  it("runs consecutive groups at the same time and yields them in playbook order", async () => {
+    const { items, elapsed } = await timed(
+      [
+        ["a:run", "sleep 1; echo a"],
+        ["b:run", "echo b"],
+      ],
+      { setParallel: true },
+    );
+    expect(elapsed).toBeLessThan(1.5);
+    expect(items.map(([path, r]) => [path, text(r.stdout)])).toEqual([
+      ["a:run", "a\n"],
+      ["b:run", "b\n"],
+    ]);
+  });
+
+  it("keeps groups without setParallel one after another", async () => {
+    const { elapsed } = await timed([
+      ["a:run", "sleep 0.6"],
+      ["b:run", "sleep 0.6"],
+    ]);
+    expect(elapsed).toBeGreaterThanOrEqual(1.2);
+  });
+
+  it("runs a group that reads a sibling's output after it", async () => {
+    const { items } = await timed(
+      [
+        ["a", "sleep 0.3; echo from-a"],
+        ["b", "echo got ${{a.stdout}}"],
+      ],
+      { setParallel: true },
+    );
+    expect(text(items[1][1].stdout)).toBe("got from-a\n");
+  });
+
+  it("runs install before the parallel groups", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "satori-install-"));
+    const { items } = await timed(
+      [
+        ["install", "sleep 0.3; touch ready"],
+        ["check:run", "test -f ready"],
+      ],
+      { setParallel: true },
+      { cwd: dir },
+    );
+    expect(items[1][1].return_code).toBe(0);
+  });
+
+  it("stops a parallel batch on the global timeout", async () => {
+    const start = performance.now();
+    await expect(
+      timed(
+        [
+          ["a:run", "sleep 5"],
+          ["b:run", "sleep 5"],
+        ],
+        { setParallel: true },
+        { timeout: 0.5 },
+      ),
+    ).rejects.toThrow(TimedOut);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
 });
 
 describe("shlexSplit", () => {

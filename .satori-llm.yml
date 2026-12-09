@@ -2,6 +2,8 @@
 settings:
   name: satori-mcp quality
   image: node:22-slim
+# Every check runs at the same time on local runs (satori-v2 local / run_local).
+setParallel: true
 # Defaults for a full run; run_local changed=true (or `satori-v2 local --changed`) passes
 # the git ref instead, and vitest runs only the tests related to the changed files.
 CHANGED_SINCE:
