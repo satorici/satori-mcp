@@ -137,7 +137,7 @@ export const whoami = safe(async (): Promise<Dict> => {
   let organizationName: string | null = null;
   if (organization) {
     try {
-      organizationName = (await client.get(`/organizations/${organization}`)).name ?? null;
+      organizationName = organizationLabel(await client.get(`/organizations/${organization}`)) ?? null;
     } catch (e) {
       if (!(e instanceof HttpStatusError)) throw e;
     }
@@ -1890,7 +1890,18 @@ const savedScope = (repository?: string | null): Dict => (repository ? { reposit
 const savedPath = (kind: "parameters" | "secrets", name: string) =>
   `/settings/${kind}/${encodeURIComponent(name)}`;
 
-const shapeOrganization = (o: Dict): Dict => ({ id: o.id, name: o.name, plan: o.plan, role: o.role });
+/** `Personal (owner)` for a personal account, as the CLI and the dashboard name it. */
+const organizationLabel = (o: Dict): string =>
+  o.personal ? (o.owner?.name ? `Personal (${o.owner.name})` : "Personal") : o.name;
+
+/** A personal account is a user's own workspace: theirs when you are its OWNER, else one you were added to. */
+const shapeOrganization = (o: Dict): Dict => ({
+  id: o.id,
+  name: organizationLabel(o),
+  plan: o.plan,
+  role: o.role,
+  ...(o.personal ? { personal: true, owner: o.owner ?? null } : {}),
+});
 
 export const listOrganizations = safe(async (): Promise<Dict> => ({
   active: activeOrganization(),

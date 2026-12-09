@@ -978,8 +978,10 @@ over saved ones, and a repository's over the user's.`;
 
   tool(
     "list_organizations",
-    `List the organizations you are a member of (id, name, plan, your role) and the \`active\`
-one every other tool acts on (null: your own account). The active organization comes from
+    `List your personal account and the organizations you are a member of (id, name, plan, your
+role) and the \`active\` one every other tool acts on (null: your own account). Personal
+accounts are \`personal: true\` with their \`owner\`, named "Personal (owner)": yours (you are
+its OWNER) and other users' you were added to. The active organization comes from
 the CLI config (use_organization / use_personal_account, or \`satori-v2 organization ID use\`)
 or SATORI_ORGANIZATION.`,
     {},
@@ -1029,6 +1031,8 @@ active organization, you are switched back to your own account.`,
   tool(
     "add_organization_member",
     `Add a user by email or by GitHub username, exactly one of the two (they must have logged in to Satori before). role: ${tools.ROLES.join(", ")} (default MEMBER).
+To share your personal account, use its id from list_organizations: it takes ADMIN and MEMBER
+only, on any plan, and members act under your plan.
 
 Only when the user asked. OWNER or ADMIN only; only an OWNER can add an OWNER.`,
     { organization_id: int(), email: z.string().optional(), github: z.string().optional(), role: z.string().optional() },

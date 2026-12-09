@@ -2113,6 +2113,17 @@ describe("organizations", () => {
     expect(get).toHaveBeenCalledWith("/organizations");
   });
 
+  it("names personal accounts after their owner", async () => {
+    mockClient("get", () => [
+      { id: 4, name: "Personal", plan: "PRO", role: "OWNER", personal: true, owner: { user_id: 3, name: "mariano" } },
+      { id: 9, name: "Personal", plan: "COMMUNITY", role: "MEMBER", personal: true, owner: { user_id: 8, name: null } },
+    ]);
+    expect((await tools.listOrganizations()).organizations).toEqual([
+      { id: 4, name: "Personal (mariano)", plan: "PRO", role: "OWNER", personal: true, owner: { user_id: 3, name: "mariano" } },
+      { id: 9, name: "Personal", plan: "COMMUNITY", role: "MEMBER", personal: true, owner: { user_id: 8, name: null } },
+    ]);
+  });
+
   it("gets an organization and its members", async () => {
     mockClient("get", (url) =>
       url === "/organizations/7"
