@@ -1,6 +1,6 @@
 # satori-mcp
 
-Stdio MCP server for Satori CI, a TypeScript port of the `satori-v2 mcp` server from
+Stdio MCP server for Satori CI, a TypeScript port of the `satori mcp` server from
 `cli-v2` (same tools, resources, prompt, output shaping and error messages).
 
 ## Install
@@ -60,9 +60,9 @@ pnpm test             # vitest
 Local build config: `{"command": "node", "args": ["/path/to/satori-mcp/dist/index.js"]}`.
 
 Credentials are shared with the CLI: `~/.satori_credentials.yml` profiles (`--profile X` or
-`SATORI_PROFILE`), written by `login` or by `satori-v2 config token`, and overridden by `SATORI_*` env vars (e.g. `SATORI_TOKEN`). Endpoints:
+`SATORI_PROFILE`), written by `login` or by `satori config token`, and overridden by `SATORI_*` env vars (e.g. `SATORI_TOKEN`). Endpoints:
 `SATORI_ENDPOINT`, `SATORI_PLAYBOOKS_ENDPOINT`, `SATORI_DASHBOARD_URL`, `SATORI_DOCS_URL`.
-Requests act on the profile's `organization` (`satori-v2 organization ID use`) or
+Requests act on the profile's `organization` (`satori organization ID use`) or
 `SATORI_ORGANIZATION`, sent as `X-Satori-Organization`; your own account if unset.
 
 ## Layout

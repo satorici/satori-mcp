@@ -50,7 +50,7 @@ export const INSTRUCTIONS =
   "changes affect (playbooks that read ${{CHANGED_FILES}} / ${{CHANGED_SINCE}}); run it once " +
   "without changed before you finish. " +
   "Every tool acts on the active organization (whoami, list_organizations: switch with " +
-  "use_organization / use_personal_account, saved to the CLI config like `satori-v2 organization ID use`, " +
+  "use_organization / use_personal_account, saved to the CLI config like `satori organization ID use`, " +
   "or SATORI_ORGANIZATION), else the user's own account. " +
   "create_organization / rename_organization / delete_organization and add/update_role/remove " +
   "organization members only when asked. " +
@@ -993,7 +993,7 @@ over saved ones, and a repository's over the user's.`;
 role) and the \`active\` one every other tool acts on (null: your own account). Personal
 accounts are \`personal: true\` with their \`owner\`, named "Personal (owner)": yours (you are
 its OWNER) and other users' you were added to. The active organization comes from
-the CLI config (use_organization / use_personal_account, or \`satori-v2 organization ID use\`)
+the CLI config (use_organization / use_personal_account, or \`satori organization ID use\`)
 or SATORI_ORGANIZATION.`,
     {},
     () => tools.listOrganizations(),
@@ -1071,7 +1071,7 @@ Only when the user asked. An organization keeps at least one OWNER.`,
   tool(
     "use_organization",
     `Make every other tool act on this organization. Saved to the CLI config like
-\`satori-v2 organization ID use\`, so the CLI follows it too.`,
+\`satori organization ID use\`, so the CLI follows it too.`,
     { organization_id: int() },
     (args) => tools.useOrganization(args),
   );
@@ -1079,7 +1079,7 @@ Only when the user asked. An organization keeps at least one OWNER.`,
   tool(
     "use_personal_account",
     `Act on your own account again instead of an organization. Saved to the CLI config like
-\`satori-v2 organizations personal\`.`,
+\`satori organizations personal\`.`,
     {},
     () => tools.usePersonalAccount(),
   );

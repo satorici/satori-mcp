@@ -66,7 +66,7 @@ export function makeBundle(playbookPath: string, dropInputs: readonly string[] =
   return zipSync(files);
 }
 
-/** bundle sha256 -> bundle id, shared with the satori-v2 CLI; entries expire after a day. */
+/** bundle sha256 -> bundle id, shared with the satori CLI; entries expire after a day. */
 export const BundleCache = {
   dir: join(SATORI_HOME, "bundle_cache"),
   validMs: 24 * 60 * 60 * 1000,

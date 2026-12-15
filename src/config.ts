@@ -1,5 +1,5 @@
 /**
- * Same credentials as the satori-v2 CLI: `~/.satori_credentials.yml` profiles, overridden by
+ * Same credentials as the satori CLI: `~/.satori_credentials.yml` profiles, overridden by
  * `SATORI_*` env vars (prefix stripped, lowercased). Profile: `default`, `--profile X` in argv,
  * or `SATORI_PROFILE`.
  */

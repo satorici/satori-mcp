@@ -2275,7 +2275,7 @@ export const sshIntoExecution = safe(async ({ execution_id: id }: { execution_id
     expires_in_seconds: SSH_TOKEN_TTL_SECONDS,
     hint:
       "Short-lived SSH credentials for an interactive shell; the MCP cannot host a TTY. " +
-      `Have the user run: satori-v2 shell ${id}`,
+      `Have the user run: satori shell ${id}`,
   };
 });
 

@@ -146,7 +146,7 @@ function references(lines: CommandLine[]): Set<string> {
  * Split the groups into batches that run at the same time. Consecutive groups with
  * `setParallel` (their own or inherited, e.g. from the playbook root) share a batch. A group
  * without it, an `install` group, or one that reads the output of a group already in the batch
- * runs in a batch of its own (or starts the next). Same rule as the satori-v2 CLI.
+ * runs in a batch of its own (or starts the next). Same rule as the satori CLI.
  */
 export function* batches(groups: Iterable<Group>): Generator<Group[]> {
   let batch: Group[] = [];
