@@ -14,6 +14,8 @@ export const DOCS_URL = (process.env.SATORI_DOCS_URL ?? "https://docs-v2.satori.
 
 export const SETTINGS_URL = `${DASHBOARD_URL}/settings`;
 
+export const GITHUB_APP_INSTALL_URL = "https://github.com/apps/satorici/installations/new";
+
 export function reportUrl(executionId: string): string {
   return `${DASHBOARD_URL}/reports/${executionId}`;
 }

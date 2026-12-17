@@ -13,7 +13,7 @@ import { parse as parseYaml } from "yaml";
 import { activeOrganization, client, playbooksClient } from "./api.js";
 import { makeBundle, uploadBundle } from "./bundle.js";
 import { config } from "./config.js";
-import { advisoryUrl, DOCS_URL, reportUrl, SETTINGS_URL } from "./constants.js";
+import { advisoryUrl, DOCS_URL, GITHUB_APP_INSTALL_URL, reportUrl, SETTINGS_URL } from "./constants.js";
 import { ApiTimeoutError, AuthError, HttpStatusError, SatoriError } from "./errors.js";
 import { LOGIN_COMMAND } from "./login.js";
 import { cloneRepo, originRepository, requireGit } from "./git.js";
@@ -1915,6 +1915,80 @@ export const listRepos = safe(async (args: { order?: string | null; quantity?: n
   const data = await client.get("/repos", params);
   return shaping.paged(data.items.map(shaping.summarizeRepo), data.total, page, quantity);
 });
+
+export const MAX_REPO_PLAYBOOKS = 20;
+export const PLAYBOOK_PR_BRANCH = "satori/add-playbooks";
+
+export const GITHUB_APP_404_HINT =
+  `The Satori GitHub App is not installed on this repository for the active account or organization. ` +
+  `Ask the user to install it at ${GITHUB_APP_INSTALL_URL}, choose the repository, and try again ` +
+  "(or switch with use_organization if the App belongs to an organization).";
+export const GITHUB_APP_PERMISSIONS_HINT =
+  "Ask the user to accept the Satori GitHub App's requested permissions (Contents and Pull requests: write) " +
+  "in the installation's settings on GitHub, then try again.";
+export const HAS_PLAYBOOK_HINT =
+  "The repository already has a .satori.yml. To add catalog playbooks (list_playbooks), add their satori:// " +
+  "URIs to its `import:` list by hand, with the user's approval.";
+
+/** The GitHub App's own failures on /repos/{owner}/{repo}/..., with what the user has to do. */
+function withGithubAppHint(result: Dict): Dict {
+  if (result.status === 404) result.hint = GITHUB_APP_404_HINT;
+  else if (result.status === 422 && /permissions/i.test(String(result.error))) result.hint = GITHUB_APP_PERMISSIONS_HINT;
+  else if (result.status === 409) result.hint = HAS_PLAYBOOK_HINT;
+  return result;
+}
+
+const repoPath = (repository: string) => {
+  const [owner, repo] = repository.split("/");
+  return `/repos/${encodeURIComponent(owner!)}/${encodeURIComponent(repo!)}`;
+};
+
+const _recommendRepoPlaybooks = safe(async ({ repository }: { repository: string }): Promise<Dict> => {
+  if (!isGithubRepo(repository)) return { error: "repository must be 'owner/repo'." };
+  const data = await client.get(`${repoPath(repository)}/playbook-recommendations`);
+  const recommendations = (data.recommendations ?? []).map((r: Dict) => ({
+    uri: r.uri ?? null,
+    name: r.name ?? null,
+    language: r.language ?? null,
+    description: shaping.clip(r.description ?? null, 300),
+  }));
+  return {
+    repository,
+    languages: data.languages ?? {},
+    has_playbook: Boolean(data.has_playbook),
+    recommendations,
+    hint: data.has_playbook
+      ? HAS_PLAYBOOK_HINT
+      : "Show these to the user and call open_playbook_pull_request with the URIs they choose.",
+  };
+});
+
+export const recommendRepoPlaybooks = async (args: { repository: string }): Promise<Dict> =>
+  withGithubAppHint(await _recommendRepoPlaybooks(args));
+
+const _openPlaybookPullRequest = safe(
+  async ({ repository, playbooks }: { repository: string; playbooks: string[] }): Promise<Dict> => {
+    if (!isGithubRepo(repository)) return { error: "repository must be 'owner/repo'." };
+    const uris = [...new Set((playbooks ?? []).map((p) => p.trim()))];
+    if (!uris.length) return { error: "playbooks must be a non-empty list of satori:// URIs" };
+    if (uris.length > MAX_REPO_PLAYBOOKS) return { error: `At most ${MAX_REPO_PLAYBOOKS} playbooks` };
+    const invalid = uris.filter((u) => !u.startsWith("satori://"));
+    if (invalid.length) return { error: `Not catalog URIs (satori://...): ${invalid.join(", ")}` };
+    const pr = await client.post(`${repoPath(repository)}/playbook-pull-request`, { playbooks: uris });
+    return {
+      repository,
+      pr_url: pr.url ?? null,
+      pr_number: pr.number ?? null,
+      branch: PLAYBOOK_PR_BRANCH,
+      hint:
+        "Satori never merges it. Once merged, every push to the default branch runs these playbooks " +
+        "and the results show up as reports.",
+    };
+  },
+);
+
+export const openPlaybookPullRequest = async (args: { repository: string; playbooks: string[] }): Promise<Dict> =>
+  withGithubAppHint(await _openPlaybookPullRequest(args));
 
 /** `repository` ("owner/repo") scopes saved inputs to that repository's runs and scans. */
 const savedScope = (repository?: string | null): Dict => (repository ? { repository } : {});

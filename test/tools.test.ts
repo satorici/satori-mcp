@@ -2546,3 +2546,95 @@ describe("ssh_into_execution", () => {
     expect(await tools.sshIntoExecution({ execution_id: pid(8) })).toEqual({ error: "Execution not running", status: 503 });
   });
 });
+
+describe("repository playbooks", () => {
+  it("recommend_repo_playbooks reads the API's recommendations", async () => {
+    const get = mockClient("get", (url) => {
+      expect(url).toBe("/repos/acme/api/playbook-recommendations");
+      return {
+        languages: { Python: 900 },
+        has_playbook: false,
+        recommendations: [
+          { uri: "satori://code/python/pyspector.yml", name: "PySpector", description: "x".repeat(400), language: "Python" },
+        ],
+      };
+    });
+    const result = await tools.recommendRepoPlaybooks({ repository: "acme/api" });
+    expect(get).toHaveBeenCalled();
+    expect(result.has_playbook).toBe(false);
+    expect(result.recommendations[0]).toMatchObject({ uri: "satori://code/python/pyspector.yml", language: "Python" });
+    expect(result.recommendations[0].description).toContain("truncated");
+    expect(result.hint).toContain("open_playbook_pull_request");
+  });
+
+  it("recommend_repo_playbooks says how to add playbooks to an existing .satori.yml", async () => {
+    mockClient("get", () => ({ languages: {}, has_playbook: true, recommendations: [] }));
+    const result = await tools.recommendRepoPlaybooks({ repository: "acme/api" });
+    expect(result.hint).toBe(tools.HAS_PLAYBOOK_HINT);
+  });
+
+  it("rejects a repository that is not owner/repo", async () => {
+    expect((await tools.recommendRepoPlaybooks({ repository: "acme" })).error).toContain("owner/repo");
+    expect((await tools.openPlaybookPullRequest({ repository: "a/b/c", playbooks: ["satori://x.yml"] })).error).toContain(
+      "owner/repo",
+    );
+  });
+
+  it("points at the GitHub App install page when the App does not cover the repository", async () => {
+    mockClient("get", () => {
+      throw new HttpStatusError(404, '{"detail":"Repository not found"}', "http://x");
+    });
+    const result = await tools.recommendRepoPlaybooks({ repository: "acme/api" });
+    expect(result.status).toBe(404);
+    expect(result.hint).toBe(tools.GITHUB_APP_404_HINT);
+    expect(result.hint).toContain("https://github.com/apps/satorici/installations/new");
+  });
+
+  it("open_playbook_pull_request posts the unique URIs and returns the pull request", async () => {
+    const post = mockClient("post", (url, body) => {
+      expect(url).toBe("/repos/acme/api/playbook-pull-request");
+      expect(body).toEqual({ playbooks: ["satori://code/python/pyspector.yml", "satori://secrets/gitleaks.yml"] });
+      return { url: "https://github.com/acme/api/pull/4", number: 4 };
+    });
+    const result = await tools.openPlaybookPullRequest({
+      repository: "acme/api",
+      playbooks: ["satori://code/python/pyspector.yml", "satori://secrets/gitleaks.yml", "satori://code/python/pyspector.yml"],
+    });
+    expect(post).toHaveBeenCalled();
+    expect(result).toMatchObject({ pr_url: "https://github.com/acme/api/pull/4", pr_number: 4, branch: "satori/add-playbooks" });
+  });
+
+  it("open_playbook_pull_request validates the playbooks before calling the API", async () => {
+    const post = mockClient("post", () => ({}));
+    expect((await tools.openPlaybookPullRequest({ repository: "acme/api", playbooks: [] })).error).toContain("non-empty");
+    expect(
+      (await tools.openPlaybookPullRequest({
+        repository: "acme/api",
+        playbooks: Array.from({ length: 21 }, (_, i) => `satori://p${i}.yml`),
+      })).error,
+    ).toContain("At most 20");
+    expect((await tools.openPlaybookPullRequest({ repository: "acme/api", playbooks: ["file://.satori-llm.yml"] })).error).toContain(
+      "file://.satori-llm.yml",
+    );
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("explains missing permissions and an existing .satori.yml", async () => {
+    mockClient("post", () => {
+      throw new HttpStatusError(
+        422,
+        '{"detail":"The Satori GitHub App needs Contents and Pull requests write permissions on this installation"}',
+        "http://x",
+      );
+    });
+    const denied = await tools.openPlaybookPullRequest({ repository: "acme/api", playbooks: ["satori://secrets/gitleaks.yml"] });
+    expect(denied.hint).toBe(tools.GITHUB_APP_PERMISSIONS_HINT);
+
+    vi.restoreAllMocks();
+    mockClient("post", () => {
+      throw new HttpStatusError(409, '{"detail":"acme/api already has a .satori.yml"}', "http://x");
+    });
+    const exists = await tools.openPlaybookPullRequest({ repository: "acme/api", playbooks: ["satori://secrets/gitleaks.yml"] });
+    expect(exists.hint).toBe(tools.HAS_PLAYBOOK_HINT);
+  });
+});

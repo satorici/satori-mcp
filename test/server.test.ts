@@ -82,6 +82,8 @@ it("exposes every tool, resource and prompt of the Python server", async () => {
       "list_monitors",
       "create_monitor",
       "list_repos",
+      "recommend_repo_playbooks",
+      "open_playbook_pull_request",
       "list_organizations",
       "get_organization",
       "list_organization_members",

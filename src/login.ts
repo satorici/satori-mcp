@@ -32,6 +32,7 @@ export const TOKEN_SCOPES = [
   "advisories:read",
   "advisories:write",
   "repos:read",
+  "repos:write",
   "ssh:read",
   "ssh:write",
   "settings:read",

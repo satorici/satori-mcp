@@ -32,6 +32,9 @@ export const INSTRUCTIONS =
   "update_execution_visibility changes a report's visibility (only when asked). " +
   "list_playbooks/get_playbook browse ready-made catalog playbooks (use via " +
   "playbook_uri); scan_repository scans one named owner/repo; " +
+  "recommend_repo_playbooks suggests catalog playbooks for a GitHub repo and open_playbook_pull_request " +
+  "adds them as its .satori.yml through the Satori GitHub App (only when asked; unrelated to the local " +
+  ".satori-llm.yml of recommend_playbook); " +
   "stop_scan / pause_scan / resume_scan / clean_scan manage an existing scan (only when asked); " +
   "stop_run cancels one RUN job and its in-flight executions, stop_all_runs every active run " +
   "(only when asked). " +
@@ -980,6 +983,32 @@ limit in seconds (default: the playbook's settings.timeout).`,
 order: ASC or DESC by last activity.`,
     { order: optStr(), ...paging(50) },
     (args) => tools.listRepos(args),
+  );
+
+  tool(
+    "recommend_repo_playbooks",
+    `Suggest ready-made catalog playbooks (satori://) for a GitHub repository, from its languages.
+
+repository: "owner/repo". Read through the Satori GitHub App, which must be installed on the
+repository (the error's hint has the install link). The featured analyzer of a language comes
+first, then generic ones (secrets, dependencies). When the repository already has a root
+.satori.yml, has_playbook is true and nothing is recommended. Show the list to the user; then
+open_playbook_pull_request adds the ones they choose.`,
+    { repository: z.string() },
+    (args) => tools.recommendRepoPlaybooks(args),
+  );
+
+  tool(
+    "open_playbook_pull_request",
+    `Open a pull request that adds a root .satori.yml importing catalog playbooks to a GitHub repository.
+
+Only when the user asked for it, with the satori:// URIs they chose (see recommend_repo_playbooks;
+at most ${tools.MAX_REPO_PLAYBOOKS}, parameter-less catalog playbooks only). The Satori GitHub App commits it on the
+${tools.PLAYBOOK_PR_BRANCH} branch (needs Contents and Pull requests write) and never merges it.
+Returns the already-open pull request instead of a second one. Refused when the repository
+already has a .satori.yml.`,
+    { repository: z.string(), playbooks: z.array(z.string()).min(1).max(20) },
+    (args) => tools.openPlaybookPullRequest(args),
   );
 
   const savedRepository = { repository: optStr() };
