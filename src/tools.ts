@@ -13,6 +13,7 @@ import { parse as parseYaml } from "yaml";
 import { activeOrganization, client, playbooksClient } from "./api.js";
 import { makeBundle, uploadBundle } from "./bundle.js";
 import { config } from "./config.js";
+import { isRemote, session } from "./session.js";
 import { advisoryUrl, DOCS_URL, GITHUB_APP_INSTALL_URL, reportUrl, SETTINGS_URL } from "./constants.js";
 import { ApiTimeoutError, AuthError, HttpStatusError, SatoriError } from "./errors.js";
 import { LOGIN_COMMAND } from "./login.js";
@@ -78,7 +79,12 @@ export const deps = {
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
 const oneOf = (name: string, values: string[]) => ({ error: `${name} must be one of ${pyTuple(values)}` });
 
+export const LOCAL_FILES_ERROR =
+  "Local files are not available on the remote server: pass playbook_yaml or playbook_uri, and parameters instead of parameter_files.";
+
+/** A path the user gave, with `~` expanded. The remote server has no access to the user's files. */
 function expandUser(path: string): string {
+  if (isRemote()) throw new SatoriError(LOCAL_FILES_ERROR);
   return path === "~" || path.startsWith("~/") ? join(homedir(), path.slice(1)) : path;
 }
 
@@ -91,16 +97,31 @@ export const PUBLISH_ADVISORY_409_HINT = `Conflict: advisory may already be publ
 
 export const TOKEN_401_HINT = `The token is invalid, expired or revoked. Run: ${LOGIN_COMMAND} (or set SATORI_TOKEN)`;
 
+export const REMOTE_403_HINT =
+  "The token is not allowed to do this. API tokens and their scopes are managed in the dashboard.";
+
+export const REMOTE_401_HINT =
+  "The sign-in is no longer valid (expired, or the token was revoked). Ask the user to reconnect the Satori connector.";
+
+export const REMOTE_ORGANIZATION_ERROR =
+  "The remote server cannot switch organizations: it acts on the user's own account, or on the organization its API token is limited to. Use the local server (npx -y github:satorici/satori-mcp) or an organization-limited API token to act on another one.";
+
 export const TOKEN_403_HINT =
   `The token is not allowed to do this. For a missing scope, run: ${LOGIN_COMMAND}. API tokens are managed in the dashboard.`;
 
 export function errorResult(e: unknown): Dict | null {
-  if (e instanceof AuthError) return { error: `Not logged in. Run: ${LOGIN_COMMAND} (or set SATORI_TOKEN)` };
+  if (e instanceof AuthError) {
+    return { error: isRemote() ? REMOTE_401_HINT : `Not logged in. Run: ${LOGIN_COMMAND} (or set SATORI_TOKEN)` };
+  }
   if (e instanceof HttpStatusError) {
     const result: Dict = { error: shaping.clip(e.text, 2000), status: e.status };
-    if (e.status === 401) result.hint = TOKEN_401_HINT;
+    if (e.status === 401) result.hint = isRemote() ? REMOTE_401_HINT : TOKEN_401_HINT;
     if (e.status === 403) {
-      result.hint = /\btokens?\b/i.test(e.text) ? TOKEN_403_HINT : "This action needs a PRO or ENTERPRISE plan.";
+      result.hint = /\btokens?\b/i.test(e.text)
+        ? isRemote()
+          ? REMOTE_403_HINT
+          : TOKEN_403_HINT
+        : "This action needs a PRO or ENTERPRISE plan.";
     }
     return result;
   }
@@ -145,7 +166,7 @@ export const whoami = safe(async (): Promise<Dict> => {
     }
   }
   return {
-    profile: config.profile,
+    profile: session().profile,
     endpoint: client.baseUrl,
     name: (settings.profile ?? {}).name ?? null,
     email: (settings.profile ?? {}).email ?? null,
@@ -2038,6 +2059,7 @@ export const renameOrganization = safe(
 
 /** Saves the active organization like the CLI's `organization ID use` / `organization personal`. */
 function saveActiveOrganization(id: number | null): Dict {
+  if (isRemote()) throw new SatoriError(REMOTE_ORGANIZATION_ERROR);
   config.save("organization", id);
   const result: Dict = { active: activeOrganization(), profile: config.profile };
   if (config.envOverrides("organization")) {

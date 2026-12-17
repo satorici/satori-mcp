@@ -1,0 +1,19 @@
+# CodeBuild project `satori-mcp-image` (infra: lib/mcp-registry-stack.ts) runs this on pushes to
+# main and v* tags. ECR_REPOSITORY_URI comes from the project; nothing here is secret.
+version: 0.2
+
+phases:
+  pre_build:
+    commands:
+      - REGISTRY="${ECR_REPOSITORY_URI%%/*}"
+      - aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$REGISTRY"
+      # Tags are immutable in ECR: a commit pushed to main gets its short SHA, a v* tag its name.
+      - GIT_TAG="$(echo "$CODEBUILD_WEBHOOK_HEAD_REF" | sed -n 's#^refs/tags/##p')"
+      - TAG="${GIT_TAG:-$(echo "$CODEBUILD_RESOLVED_SOURCE_VERSION" | cut -c 1-12)}"
+  build:
+    commands:
+      - docker build -t "$ECR_REPOSITORY_URI:$TAG" .
+  post_build:
+    commands:
+      - docker push "$ECR_REPOSITORY_URI:$TAG"
+      - echo "Pushed $ECR_REPOSITORY_URI:$TAG"

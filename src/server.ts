@@ -1,10 +1,37 @@
-/** Local stdio MCP server: registers the Satori tools, doc resources and prompt. */
+/** The MCP server (stdio or HTTP): registers the Satori tools, doc resources and prompt. */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { MAX_ADVISORY_DESCRIPTION_CHARS } from "./shaping.js";
+import type { Mode } from "./session.js";
 import * as tools from "./tools.js";
 
-export const INSTRUCTIONS =
+const LOCAL_INSTRUCTIONS =
+  "run_local runs a playbook's commands on THIS machine (results are uploaded; " +
+  "analyze them with get_execution_output/list_findings). " +
+  "recommend_playbook inspects a repo and proposes a lint/format/types/unit/security " +
+  "playbook for .satori-llm.yml (checks only, no install) or changes to an existing one; " +
+  ".satori.yml is for CI/manual: put install there and import file://.satori-llm.yml. " +
+  "Relay `questions` to the user, call again with `prefs`, and write files only with " +
+  "their approval. Before editing code, run_local .satori-llm.yml once as a baseline; " +
+  "if a check fails because a tool or deps are missing, install on the host and re-run " +
+  "(do not add install: to .satori-llm.yml); afterwards fix only failures that were " +
+  "not in the baseline. While iterating, run_local with changed=true checks only what your " +
+  "changes affect (playbooks that read ${{CHANGED_FILES}} / ${{CHANGED_SINCE}}); run it once " +
+  "without changed before you finish. ";
+
+const LOCAL_ORGANIZATION =
+  "switch with use_organization / use_personal_account, saved to the CLI config like `satori organization ID use`, " +
+  "or SATORI_ORGANIZATION), else the user's own account. ";
+
+const REMOTE_ORGANIZATION =
+  "the one an API token is limited to, since this remote server cannot switch it), else the user's own account. ";
+
+const REMOTE_NOTE =
+  " This is the remote server: it cannot read or run anything on the user's machine, so pass playbooks " +
+  "as playbook_yaml or playbook_uri; run_local and recommend_playbook are only in the local server " +
+  "(npx -y github:satorici/satori-mcp).";
+
+const HEAD_INSTRUCTIONS =
   "Satori CI. Write a playbook (read the satori-docs://playbooks/language resource), " +
   "call run_playbook, then get_execution for pass/fail and get_execution_output " +
   "with a `test` filter for logs. When a playbook runs a security/analysis tool, " +
@@ -39,22 +66,12 @@ export const INSTRUCTIONS =
   "stop_run cancels one RUN job and its in-flight executions, stop_all_runs every active run " +
   "(only when asked). " +
   "create_monitor schedules a playbook (only when asked); pause_monitor / resume_monitor / stop_monitor " +
-  "manage an existing monitor and clean_monitor deletes its reports (only when asked). " +
-  "run_local runs a playbook's commands on THIS machine (results are uploaded; " +
-  "analyze them with get_execution_output/list_findings). " +
-  "recommend_playbook inspects a repo and proposes a lint/format/types/unit/security " +
-  "playbook for .satori-llm.yml (checks only, no install) or changes to an existing one; " +
-  ".satori.yml is for CI/manual: put install there and import file://.satori-llm.yml. " +
-  "Relay `questions` to the user, call again with `prefs`, and write files only with " +
-  "their approval. Before editing code, run_local .satori-llm.yml once as a baseline; " +
-  "if a check fails because a tool or deps are missing, install on the host and re-run " +
-  "(do not add install: to .satori-llm.yml); afterwards fix only failures that were " +
-  "not in the baseline. While iterating, run_local with changed=true checks only what your " +
-  "changes affect (playbooks that read ${{CHANGED_FILES}} / ${{CHANGED_SINCE}}); run it once " +
-  "without changed before you finish. " +
-  "Every tool acts on the active organization (whoami, list_organizations: switch with " +
-  "use_organization / use_personal_account, saved to the CLI config like `satori organization ID use`, " +
-  "or SATORI_ORGANIZATION), else the user's own account. " +
+  "manage an existing monitor and clean_monitor deletes its reports (only when asked). ";
+
+const ORGANIZATION_INSTRUCTIONS =
+  "Every tool acts on the active organization (whoami, list_organizations: ";
+
+const TAIL_INSTRUCTIONS =
   "create_organization / rename_organization / delete_organization and add/update_role/remove " +
   "organization members only when asked. " +
   "Saved parameters/secrets (list_saved_inputs) are applied to every new job automatically; " +
@@ -66,6 +83,21 @@ export const INSTRUCTIONS =
   "exec_in_session and always stop_ssh_session when done. ssh_into_execution returns " +
   "short-lived SSH credentials for a RUNNING execution (live debugging). " +
   "Output is always capped.";
+
+/** The server's instructions; the remote one has no local tools and cannot switch organizations. */
+export function instructions(mode: Mode = "local"): string {
+  const local = mode === "local";
+  return (
+    HEAD_INSTRUCTIONS +
+    (local ? LOCAL_INSTRUCTIONS : "") +
+    ORGANIZATION_INSTRUCTIONS +
+    (local ? LOCAL_ORGANIZATION : REMOTE_ORGANIZATION) +
+    TAIL_INSTRUCTIONS +
+    (local ? "" : REMOTE_NOTE)
+  );
+}
+
+export const INSTRUCTIONS = instructions("local");
 
 const int = () => z.number().int();
 const optStr = () => z.string().nullish();
@@ -119,8 +151,11 @@ function asContent(result: unknown) {
   return { content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }] };
 }
 
-export function createServer(): McpServer {
-  const server = new McpServer({ name: "satori", version: "1.0.0" }, { instructions: INSTRUCTIONS });
+/** Tools that read or run on the user's machine: the remote server leaves them out. */
+export const LOCAL_ONLY_TOOLS = ["run_local", "recommend_playbook"];
+
+export function createServer({ mode = "local" }: { mode?: Mode } = {}): McpServer {
+  const server = new McpServer({ name: "satori", version: "1.0.0" }, { instructions: instructions(mode) });
 
   const tool = <S extends z.ZodRawShape>(
     name: string,
@@ -128,6 +163,7 @@ export function createServer(): McpServer {
     inputSchema: S,
     handler: (args: z.infer<z.ZodObject<S>>) => Promise<unknown>,
   ) => {
+    if (mode === "remote" && LOCAL_ONLY_TOOLS.includes(name)) return;
     server.registerTool(name, { description, inputSchema }, (async (args: any) =>
       asContent(await handler(args))) as any);
   };

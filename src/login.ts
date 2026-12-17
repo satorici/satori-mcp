@@ -18,7 +18,7 @@ const PROMPT = `Satori API token (create one at ${DASHBOARD_URL}/tokens): `;
 const TIMEOUT_MS = 30_000;
 const APPROVAL_TIMEOUT_MS = 5 * 60_000;
 const MAX_CALLBACK_BYTES = 4096;
-const TOKEN_REGEX = /^sat_[0-9A-Za-z]{49}$/;
+export const TOKEN_REGEX = /^sat_[0-9A-Za-z]{49}$/;
 const MAX_TOKEN_NAME = 100;
 
 /** What the tools call. No scope manages tokens: that stays in the dashboard. */

@@ -1,7 +1,7 @@
-/** Minimal Satori REST client: Bearer auth from config, errors raised as typed exceptions. */
-import { config } from "./config.js";
+/** Minimal Satori REST client: Bearer auth from the session, errors raised as typed exceptions. */
 import { API_URL, PLAYBOOKS_API_URL } from "./constants.js";
 import { ApiTimeoutError, AuthError, HttpStatusError } from "./errors.js";
+import { session } from "./session.js";
 
 export type Params = Record<string, unknown>;
 
@@ -9,13 +9,12 @@ export const DEFAULT_TIMEOUT_MS = 30_000;
 
 /** Organization (tenant) id requests act on, like the CLI's `organization ID use`; own account if unset. */
 export function activeOrganization(): string | null {
-  const organization = config.get("organization");
-  return organization ? String(organization) : null;
+  return session().organization;
 }
 
 export function getToken(): string {
-  const token = config.get("token");
-  if (token) return String(token);
+  const token = session().token;
+  if (token) return token;
   throw new AuthError("Login required");
 }
 

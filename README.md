@@ -49,6 +49,22 @@ https://openrouter.ai/settings/keys.
 Pin a version with `github:satorici/satori-mcp#<tag-or-sha>`. npx caches git installs, so to
 pick up new commits on `main` use an explicit ref or clear the cache (`npm cache clean --force`).
 
+## Remote server
+
+`dist/http.js` serves the same tools over Streamable HTTP for clients such as claude.ai, without
+`run_local` and `recommend_playbook` (no access to the user's machine) and without switching
+organizations (it keeps no state). Auth0 is the authorization server; the server publishes
+`/.well-known/oauth-protected-resource` and accepts an Auth0 access token issued for `MCP_URL`,
+or a Satori API token (`sat_…`) as `Authorization: Bearer`. Either is forwarded to the API.
+
+```sh
+pnpm build
+MCP_URL=http://localhost:8080/mcp AUTH0_DOMAIN=satorici.us.auth0.com node dist/http.js
+```
+
+The image (`Dockerfile`) is built by AWS CodeBuild from `buildspec.yml` on pushes to `main` and
+`v*` tags and pushed to ECR; the infrastructure lives in the private `infra` repository.
+
 ## Develop
 
 ```sh
