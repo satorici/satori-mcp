@@ -82,3 +82,7 @@ stdout is the protocol channel: nothing may print to it.
 `recommend_playbook` does not run the Python playbook validator. The test suite checks the
 structure of the generated playbooks, and the generated YAML was verified once against
 `satorici.validator`.
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE).
