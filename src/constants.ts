@@ -10,7 +10,7 @@ export const PLAYBOOKS_API_URL =
 
 export const DASHBOARD_URL = process.env.SATORI_DASHBOARD_URL ?? "https://dashboard.satori.ci";
 
-export const DOCS_URL = (process.env.SATORI_DOCS_URL ?? "https://docs-v2.satori.ci").replace(/\/+$/, "");
+export const DOCS_URL = (process.env.SATORI_DOCS_URL ?? "https://docs.satori.ci").replace(/\/+$/, "");
 
 export const SETTINGS_URL = `${DASHBOARD_URL}/settings`;
 

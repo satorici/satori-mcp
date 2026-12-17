@@ -32,7 +32,7 @@ MCP client config:
 ```
 
 Agent setup (Cursor, Claude Code, Codex), verification rules, and using Satori as a
-subagent after implementing a feature: https://docs-v2.satori.ci/modes/mcp
+subagent after implementing a feature: https://docs.satori.ci/modes/mcp
 
 ### AI settings
 
