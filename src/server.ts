@@ -1,6 +1,7 @@
 /** The MCP server (stdio or HTTP): registers the Satori tools, doc resources and prompt. */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { GITHUB_APP_INSTALL_URL } from "./constants.js";
 import { MAX_ADVISORY_DESCRIPTION_CHARS } from "./shaping.js";
 import type { Mode } from "./session.js";
 import * as tools from "./tools.js";
@@ -57,6 +58,10 @@ const HEAD_INSTRUCTIONS =
   "and get_report_channel are read-only. publish_report picks advisory or issue for the repository. " +
   "delete_job / delete_execution / delete_executions only when asked (jobs must be CANCELED or FINISHED). " +
   "update_execution_visibility changes a report's visibility (only when asked). " +
+  "Repositories reach Satori through its GitHub App, SatoriCI (github.com/apps/satorici, published by the " +
+  `satorici organization): when the user wants to connect repositories, give them ${GITHUB_APP_INSTALL_URL}; ` +
+  "they install it themselves on GitHub, choosing the account or organization and the repositories, and the " +
+  "installation binds to the installer's own Satori account. Then list_repos shows them. " +
   "list_playbooks/get_playbook browse ready-made catalog playbooks (use via " +
   "playbook_uri); scan_repository scans one named owner/repo; " +
   "recommend_repo_playbooks suggests catalog playbooks for a GitHub repo and open_playbook_pull_request " +
@@ -1016,6 +1021,7 @@ limit in seconds (default: the playbook's settings.timeout).`,
     "list_repos",
     `List repositories (owner/repo) Satori can target, with their last execution.
 
+Repositories appear after the Satori GitHub App is installed on them (${GITHUB_APP_INSTALL_URL}).
 order: ASC or DESC by last activity.`,
     { order: optStr(), ...paging(50) },
     (args) => tools.listRepos(args),

@@ -25,6 +25,11 @@ had write scopes is refused there: log in again. On a machine without a browser,
 token in the dashboard's API tokens page and run `login --paste` (hidden prompt), or pipe the
 token on stdin.
 
+Repositories reach Satori through its GitHub App,
+[SatoriCI](https://github.com/apps/satorici) (published by the `satorici` organization).
+Install it at <https://github.com/apps/satorici/installations/new>, choosing the account or
+organization and the repositories; `list_repos` then shows them.
+
 MCP client config:
 
 ```json

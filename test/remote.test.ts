@@ -2,6 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { client as api } from "../src/api.js";
+import { GITHUB_APP_INSTALL_URL } from "../src/constants.js";
 import { HttpStatusError } from "../src/errors.js";
 import { createServer, instructions, LOCAL_ONLY_TOOLS } from "../src/server.js";
 import { remoteSession, sessionStore } from "../src/session.js";
@@ -30,6 +31,13 @@ it("leaves the local-only tools out of the remote server", async () => {
   expect(remote.instructions).toBe(instructions("remote"));
   expect(remote.instructions).toContain("This is the remote server");
   expect(remote.instructions).not.toContain("run_local runs");
+});
+
+it("names the Satori GitHub App and its install link on both servers", () => {
+  for (const mode of ["local", "remote"] as const) {
+    expect(instructions(mode)).toContain("github.com/apps/satorici");
+    expect(instructions(mode)).toContain(GITHUB_APP_INSTALL_URL);
+  }
 });
 
 it("sends the session's token, and no organization, on remote calls", async () => {
