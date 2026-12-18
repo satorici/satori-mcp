@@ -51,6 +51,12 @@ pick up new commits on `main` use an explicit ref or clear the cache (`npm cache
 
 ## Remote server
 
+The hosted server is `https://mcp.satori.ci/mcp`. In claude.ai, add it under **Settings → Connectors →
+Add custom connector**, choose **API key** as the sign-in method, send it as `Authorization: Bearer`
+and paste a Satori API token created under [API tokens](https://dashboard.satori.ci/tokens). Sign-in
+with OAuth is not enabled in production yet, so select **Add anyway** when claude.ai warns about it.
+Other clients that take a remote server with a header use the same URL and header.
+
 `dist/http.js` serves the same tools over Streamable HTTP for clients such as claude.ai, without
 `run_local` and `recommend_playbook` (no access to the user's machine) and without switching
 organizations (it keeps no state). Auth0 is the authorization server; the server publishes
