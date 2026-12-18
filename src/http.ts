@@ -26,6 +26,15 @@ export interface AppOptions {
 
 const AUTH_SERVER_METADATA_TTL_MS = 60 * 60 * 1000;
 
+/**
+ * The scopes OAuth clients request, as claude.ai takes them from `scopes_supported`. Auth0
+ * registers those clients (CIMD or DCR) as strict third-party applications, which refuse the
+ * OIDC scopes (openid, profile, email), so only the "Satori MCP" API's own permission is listed,
+ * plus offline_access for a refresh token. Auth0 grants it to third-party clients through the
+ * API's default third-party permissions.
+ */
+export const MCP_SCOPES = ["satori:use", "offline_access"];
+
 export function createApp({ mcpUrl, issuer, verifier, fetch: fetchImpl = fetch }: AppOptions): Express {
   const app = express();
   app.disable("x-powered-by");
@@ -35,7 +44,7 @@ export function createApp({ mcpUrl, issuer, verifier, fetch: fetchImpl = fetch }
   const resourceMetadata = {
     resource: mcpUrl.href,
     authorization_servers: [issuer],
-    scopes_supported: ["openid", "profile", "email", "offline_access"],
+    scopes_supported: MCP_SCOPES,
     bearer_methods_supported: ["header"],
     resource_name: "Satori CI",
     resource_documentation: "https://satori.ci/mcp",
