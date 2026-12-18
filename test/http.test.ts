@@ -17,7 +17,7 @@ let apiAccepts: ReturnType<typeof vi.fn<(token: string) => Promise<boolean>>>;
 const upstreamFetch = vi.fn();
 
 async function sign(claims: Record<string, unknown> = {}, { aud = MCP_URL.href, iss = ISSUER, exp = "1h" } = {}) {
-  return new SignJWT({ azp: "client-1", scope: "openid offline_access", ...claims })
+  return new SignJWT({ azp: "client-1", scope: "satori:use offline_access", ...claims })
     .setProtectedHeader({ alg: "RS256", kid: "k1" })
     .setIssuer(iss)
     .setAudience(aud)
@@ -72,6 +72,12 @@ describe("discovery", () => {
       const body = await (await fetch(`${base}${path}`)).json();
       expect(body).toMatchObject({ resource: MCP_URL.href, authorization_servers: [ISSUER] });
     }
+  });
+
+  it("asks only for scopes a strict third-party Auth0 client may request", async () => {
+    const body = (await (await fetch(`${base}/.well-known/oauth-protected-resource/mcp`)).json()) as { scopes_supported: string[] };
+    expect(body.scopes_supported).toEqual(["satori:use", "offline_access"]);
+    for (const oidc of ["openid", "profile", "email"]) expect(body.scopes_supported).not.toContain(oidc);
   });
 
   it("answers 401 with resource_metadata when there is no token", async () => {
