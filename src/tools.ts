@@ -340,7 +340,7 @@ export async function bundleSource(
   if (playbookUri) {
     if (!playbookUri.startsWith("satori://")) {
       throw new SatoriError(
-        "playbook_uri must be a catalog URI like satori://code/python/pyspector_v2.yml (see list_playbooks).",
+        "playbook_uri must be a catalog URI like satori://code/python/pyspector.yml (see list_playbooks).",
       );
     }
     return playbookUri;

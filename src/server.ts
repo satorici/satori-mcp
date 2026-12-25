@@ -282,7 +282,7 @@ run_local once before finishing.`,
     `Run a playbook on Satori and (optionally) wait for the result.
 
 Provide EXACTLY ONE of playbook_path (local .yml file), playbook_yaml (inline YAML) or
-playbook_uri (a catalog playbook such as satori://code/python/pyspector_v2.yml; see list_playbooks).
+playbook_uri (a catalog playbook such as satori://code/python/pyspector.yml; see list_playbooks).
 \`repository\` is an optional "owner/repo" to associate the run with (see list_repos).
 If the run is still going after wait_seconds (max 600), call get_execution later.
 Playbook syntax: read the satori-docs://playbooks/language resource first.
@@ -688,7 +688,7 @@ Only when the user asked. Soft-fails unless status is CANCELED or FINISHED.`,
 the HEAD of every repository of owner (up to 100) in one job; only use "owner/*"
 when the user asked for all of an owner's repositories. Optionally provide
 EXACTLY ONE of playbook_path, playbook_yaml or playbook_uri (e.g.
-satori://code/python/pyspector_v2.yml, see list_playbooks). When none are given,
+satori://code/python/pyspector.yml, see list_playbooks). When none are given,
 the API uses the repository root .satori.yml (each repository's own for "owner/*",
 skipping repositories without one). \`quantity\` is how many executions to create
 (max 10; always 1 per repository for "owner/*"). Poll with get_job(job_id) /
